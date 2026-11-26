@@ -57,7 +57,7 @@ public sealed class ApiFixture : IAsyncLifetime
             ["EmailSettings:Enabled"] = "false",
             ["StatsWorker:Enabled"] = "false"
         });
-        builder.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly);
+        builder.Services.AddApiControllers().AddApplicationPart(typeof(AuthController).Assembly);
         builder.Services.AddApplicationServices();
         builder.Services.AddClientCors(builder.Configuration);
         builder.Services.AddPersistenceServices(builder.Configuration);
@@ -67,6 +67,7 @@ public sealed class ApiFixture : IAsyncLifetime
         builder.Services.AddProblemDetails();
         app = builder.Build();
         app.UseExceptionHandler();
+        app.UseApiStatusCodePages();
         app.UseCors("BlazorClient");
         app.UseAuthentication();
         app.UseAuthorization();

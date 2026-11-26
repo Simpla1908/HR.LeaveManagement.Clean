@@ -12,6 +12,44 @@ namespace HR.LeaveManagement.Persistence.IntegrationTests;
 
 public sealed class LeaveApiTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
+    [Theory]
+    [InlineData("api/LeaveRequests", "{\"startDate\":\"invalid\"}")]
+    [InlineData("api/LeaveTypes", "{\"name\":null,\"defaultDays\":10}")]
+    [InlineData("api/LeaveAllocations", "{\"leaveTypeId\":\"invalid\"}")]
+    [InlineData("api/users", "{\"email\":\"invalid\"}")]
+    [InlineData("api/auth/login", "{\"email\":\"invalid\"}")]
+    public async Task Binding_and_annotation_errors_use_the_same_validation_contract(string path, string json)
+    {
+        await fixture.ResetAsync();
+        using var admin = fixture.CreateClient(fixture.AdminToken);
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        using var response = await admin.PostAsync(path, content, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Une ou plusieurs erreurs de validation.", body.GetProperty("message").GetString());
+        Assert.NotEmpty(body.GetProperty("errors").EnumerateObject());
+        using var scope = fixture.Services.CreateScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<HrDatabaseContext>().LeaveRequests.ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(10, await fixture.BalanceAsync());
+    }
+
+    [Theory]
+    [InlineData("api/LeaveRequests/1")]
+    [InlineData("api/LeaveRequests/1/approval")]
+    [InlineData("api/LeaveTypes/1")]
+    [InlineData("api/LeaveAllocations/1")]
+    public async Task Route_id_mismatches_use_field_errors(string path)
+    {
+        using var admin = fixture.CreateClient(fixture.AdminToken);
+        using var response = await admin.PutAsJsonAsync(path,
+            new { id = 2, name = "Annual", defaultDays = 10, startDate = "2030-01-01", endDate = "2030-01-02", leaveTypeId = 1 },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Une ou plusieurs erreurs de validation.", body.GetProperty("message").GetString());
+        Assert.NotEmpty(body.GetProperty("errors").GetProperty("Id").EnumerateArray());
+    }
+
     [Fact]
     public async Task Employee_can_create_list_read_and_edit_a_single_day_request()
     {
@@ -221,9 +259,10 @@ public sealed class LeaveApiTests(ApiFixture fixture) : IClassFixture<ApiFixture
         using var response = await admin.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(
             cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("Une ou plusieurs erreurs de validation.", problem.GetProperty("message").GetString());
         Assert.True(problem.TryGetProperty("errors", out var errors), problem.GetRawText());
         Assert.True(errors.TryGetProperty(invalidProperty, out _), problem.GetRawText());
         Assert.Equal(typeCount, await db.LeaveTypes.CountAsync(TestContext.Current.CancellationToken));

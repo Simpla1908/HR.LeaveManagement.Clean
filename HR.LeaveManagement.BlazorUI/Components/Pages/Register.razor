@@ -26,5 +26,5 @@
 @code {
     private RegistrationModel model = new();
     protected override Task OnInitializedAsync() => Task.CompletedTask;
-    private Task RegisterAsync() => RunAsync(async () => { await Api.RegisterAsync(model); model = new(); }, "Compte créé. Vous pouvez maintenant vous connecter.");
+    private Task RegisterAsync() => RunAsync(async () => { if (!Accept(await Api.RegisterAsync(model))) return; model = new(); }, "Compte créé. Vous pouvez maintenant vous connecter.");
 }

@@ -68,7 +68,7 @@ Créer une demande ne réserve donc pas les jours. Plusieurs demandes peuvent re
 | `Infrastructure` | Fournir les e-mails (console, SMTP, SendGrid) et la journalisation Serilog. | [Guide du module 9](HR.LeaveManagement.Infrastructure/README.md), [InfrastructureServiceRegistration](HR.LeaveManagement.Infrastructure/InfrastructureServiceRegistration.cs), [AppLogger](HR.LeaveManagement.Infrastructure/Services/AppLogger.cs). |
 | `Api` | Exposer les opérations par HTTP et assembler les implémentations. | [Program.cs](HR.LeaveManagement.Api/Program.cs), `Controllers`, `Middleware`. |
 | `BlazorUI` | Afficher les écrans et appeler l’API. | [Home.razor](HR.LeaveManagement.BlazorUI/Components/Pages/Home.razor), [LeaveApiClient](HR.LeaveManagement.BlazorUI/Services/LeaveApiClient.cs). |
-| `Application.UnitTests` | Vérifier les règles, les exceptions, les mappings, le client API et l’état d’authentification Blazor. | [LeaveRulesTests](HR.LeaveManagement.Application.UnitTests/LeaveRulesTests.cs), [ApiClientTests](HR.LeaveManagement.Application.UnitTests/ApiClientTests.cs), [ExceptionTests](HR.LeaveManagement.Application.UnitTests/ExceptionTests.cs). |
+| `Application.UnitTests` | Vérifier les règles, les résultats applicatifs, les mappings, le client API et l’état d’authentification Blazor. | [LeaveRulesTests](HR.LeaveManagement.Application.UnitTests/LeaveRulesTests.cs), [ApiClientTests](HR.LeaveManagement.Application.UnitTests/ApiClientTests.cs), [ValidationResultTests](HR.LeaveManagement.Application.UnitTests/ValidationResultTests.cs). |
 | `Persistence.IntegrationTests` | Vérifier l’API avec Identity, les migrations, SQL Server et les réponses d’erreur. | [LeaveApiTests](HR.LeaveManagement.Persistence.IntegrationTests/LeaveApiTests.cs), [UserAdministrationTests](HR.LeaveManagement.Persistence.IntegrationTests/UserAdministrationTests.cs), [GlobalExceptionHandlerTests](HR.LeaveManagement.Persistence.IntegrationTests/GlobalExceptionHandlerTests.cs), [ApiFixture](HR.LeaveManagement.Persistence.IntegrationTests/ApiFixture.cs). |
 
 Les noms du tableau sont abrégés : chaque projet porte le préfixe `HR.LeaveManagement.`.
@@ -122,7 +122,7 @@ HR.LeaveManagement.Application/
 │       └── Shared/    Règles communes et notifications
 ├── MappingProfiles/   Transformations AutoMapper
 ├── Models/            Messages et modèles des services
-└── Exceptions/        Erreurs reconnues par l’API
+└── Common/Results/    Résultats applicatifs et erreurs attendues
 ```
 
 Pour comprendre la création d’une demande, commencer par `Features/LeaveRequest/Commands/CreateLeaveRequest`.
@@ -206,22 +206,23 @@ CQRS n’impose pas deux bases : ici, les commandes et les requêtes utilisent l
 Exemple réel de commande :
 
 ```csharp
-public class CreateLeaveRequestCommand : BaseLeaveRequest, IRequest<Unit>
+public class CreateLeaveRequestCommand : BaseLeaveRequest, IRequest<Result<Unit>>
 {
     public string RequestComments { get; set; } = string.Empty;
 }
 ```
 
-`BaseLeaveRequest` apporte `StartDate`, `EndDate` et `LeaveTypeId`. `IRequest<Unit>` indique à MediatR le type de réponse attendu. `Unit` représente l’absence de donnée métier à retourner.
+`BaseLeaveRequest` apporte `StartDate`, `EndDate` et `LeaveTypeId`. `IRequest<Result<Unit>>` indique à MediatR le type de réponse attendu. `Result<T>` décrit un succès ou une erreur attendue ; `Unit` représente l’absence de donnée métier à retourner en cas de succès.
 
-Une commande n’est pas une table SQL et ne s’exécute pas toute seule. Elle est transmise à MediatR. À l’inverse de cette création de demande, la création d’un type attend un `int`, car le handler retourne son identifiant.
+Une commande n’est pas une table SQL et ne s’exécute pas toute seule. Elle est transmise à MediatR. À l’inverse de cette création de demande, la création d’un type attend un `Result<int>`, car le handler retourne son identifiant en cas de succès.
 
 ### 4.3. MediatR et les handlers
 
 Le contrôleur envoie un message :
 
 ```csharp
-await _sender.Send(command, cancellationToken);
+var result = await _sender.Send(command, cancellationToken);
+return this.ToActionResult(result, _ => NoContent());
 ```
 
 MediatR retrouve le handler associé au type du message :
@@ -235,45 +236,49 @@ public sealed class CreateLeaveRequestCommandHandler(
     IMapper mapper,
     LeaveRequestNotification notification,
     IValidator<CreateLeaveRequestCommand> validator)
-    : IRequestHandler<CreateLeaveRequestCommand, Unit>
+    : IRequestHandler<CreateLeaveRequestCommand, Result<Unit>>
 {
-    public async Task<Unit> Handle(
-        CreateLeaveRequestCommand request,
-        CancellationToken cancellationToken)
+    public async Task<Result<Unit>> Handle(CreateLeaveRequestCommand request, CancellationToken cancellationToken)
     {
+        // Vérifier les données avant de lancer le traitement métier.
         var validationResult = await validator.ValidateAsync(request, cancellationToken);
         if (!validationResult.IsValid)
         {
-            throw new BadRequestException("Validation failed", validationResult.Errors);
+            return Result<Unit>.Invalid(validationResult.Errors);
         }
 
-        var employeeId = user.UserId ?? throw new ForbiddenException();
+        var employeeId = user.UserId;
+        if (string.IsNullOrEmpty(employeeId)) return Result<Unit>.Forbidden();
 
-        await unitOfWork.ExecuteAsync(async () =>
+        // Vérifier le solde et enregistrer la demande dans la même transaction.
+        var result = await unitOfWork.ExecuteAsync(async () =>
         {
             var days = LeaveRequestRules.GetDays(request.StartDate, request.EndDate);
-            var allocation = await allocations.GetUserAllocations(employeeId, request.LeaveTypeId, request.StartDate.Year)
-                ?? throw new BadRequestException("No allocation exists for this leave type and year.");
+            if (!days.IsSuccess) return Result<Unit>.Invalid(days.Errors);
+            var allocation = await allocations.GetUserAllocations(employeeId, request.LeaveTypeId, request.StartDate.Year);
+            if (allocation is null)
+                return Result<Unit>.Invalid("LeaveTypeId", "No allocation exists for this leave type and year.");
 
-            if (days > allocation.NumberOfDays)
+            if (days.Value > allocation.NumberOfDays)
             {
-                throw new BadRequestException("Insufficient leave balance.");
+                return Result<Unit>.Invalid("EndDate", "Insufficient leave balance.");
             }
 
             var entity = mapper.Map<Domain.LeaveRequest>(request);
             entity.RequestingEmployeeId = employeeId;
             entity.DateRequested = DateTime.UtcNow;
             await requests.CreateAsync(entity);
-            return true;
+            return Result<Unit>.Success(Unit.Value);
         }, cancellationToken);
 
+        if (!result.IsSuccess) return result;
         await notification.SendAsync(employeeId, "Leave request submitted");
-        return Unit.Value;
+        return result;
     }
 }
 ```
 
-`IRequestHandler<CreateLeaveRequestCommand, Unit>` associe le handler au message et au type de réponse. Le handler valide les données, vérifie le solde et enregistre la demande dans une transaction. La notification est envoyée après la transaction.
+`IRequestHandler<CreateLeaveRequestCommand, Result<Unit>>` associe le handler au message et au type de réponse. Le handler valide les données, vérifie le solde et enregistre la demande dans une transaction. La notification est envoyée après la transaction.
 
 MediatR fonctionne **dans le processus de l’API**. Ce n’est pas une file de messages entre serveurs.
 
@@ -314,11 +319,11 @@ var validationResult = await validator.ValidateAsync(request, cancellationToken)
 
 if (!validationResult.IsValid)
 {
-    throw new BadRequestException("Validation failed", validationResult.Errors);
+    return Result<Unit>.Invalid(validationResult.Errors);
 }
 ```
 
-`ValidateAsync` vérifie les règles définies par le validateur. `IsValid` indique si les données sont acceptables. En cas d’erreur, l’exception interrompt le handler et l’API renvoie HTTP 400 avec les messages. Sinon, les instructions suivantes s’exécutent normalement.
+`ValidateAsync` vérifie les règles définies par le validateur. `IsValid` indique si les données sont acceptables. En cas d’erreur, le handler retourne un résultat invalide et l’API renvoie HTTP 400 avec les messages, sans lever d’exception. Sinon, les instructions suivantes s’exécutent normalement.
 
 ```text
 _sender.Send(...)
@@ -648,28 +653,17 @@ L’inscription publique est disponible uniquement en développement et crée to
 
 `[Authorize]` exige une authentification. `[Authorize(Roles = "Administrator")]` exige le rôle correspondant.
 
-Ces attributs ne suffisent pas à contrôler la propriété d’une demande. C’est le rôle de `EnsureAllowed` dans [LeaveRequestRules](HR.LeaveManagement.Application/Features/LeaveRequest/Shared/LeaveRequestRules.cs) :
+Ces attributs ne suffisent pas à contrôler la propriété d’une demande. C’est le rôle de `CanAccess` dans [LeaveRequestRules](HR.LeaveManagement.Application/Features/LeaveRequest/Shared/LeaveRequestRules.cs) :
 
 ```csharp
-public static void EnsureAllowed(
-    IUserService user,
-    Domain.LeaveRequest request)
-{
-    if (string.IsNullOrEmpty(user.UserId))
-    {
-        throw new ForbiddenException();
-    }
-
-    if (!user.IsAdministrator && request.RequestingEmployeeId != user.UserId)
-    {
-        throw new ForbiddenException();
-    }
-}
+public static bool CanAccess(IUserService user, Domain.LeaveRequest request) =>
+    !string.IsNullOrEmpty(user.UserId)
+    && (user.IsAdministrator || request.RequestingEmployeeId == user.UserId);
 ```
 
 L’accès est refusé si l’identifiant est absent, ou si l’utilisateur n’est ni administrateur ni propriétaire.
 
-Les handlers de modification, approbation, annulation, suppression et détail utilisent ce contrôle. Les listes appliquent leur filtrage dans leur handler.
+Les handlers de modification, approbation, annulation, suppression et détail utilisent ce contrôle et retournent `Result<T>.Forbidden()` si l’accès est refusé. Les listes appliquent leur filtrage dans leur handler.
 
 Certaines protections existent aussi dans les traitements applicatifs : approbation, suppression de demande et commandes d’allocation vérifient le rôle. Ce n’est pas une politique universelle fournie par MediatR : par exemple, les handlers de commandes de types s’appuient actuellement sur la protection de leurs contrôleurs. Un nouveau point d’entrée doit tenir compte de ces différences.
 
@@ -779,39 +773,32 @@ Les actions de modification comparent l’identifiant de route à celui de la co
 
 Swagger présente aussi les routes de détail, modification et suppression des types et allocations.
 
-### 8.4. Réponses et exceptions
+### 8.4. Réponses et erreurs
 
-Les exceptions applicatives et le gestionnaire HTTP ont deux responsabilités différentes :
+Les erreurs attendues sont retournées comme des résultats applicatifs. Les exceptions techniques imprévues sont prises en charge par le gestionnaire global.
 
 | Emplacement | Responsabilité | Exemple |
 |---|---|---|
-| `Application/Exceptions` | Décrire le problème rencontré, sans dépendre d’ASP.NET Core. | `throw new NotFoundException("LeaveRequest", id);` |
-| [GlobalExceptionHandler](HR.LeaveManagement.Api/Middleware/GlobalExceptionHandler.cs) | Intercepter l’exception et construire la réponse HTTP. | Transformer `NotFoundException` en HTTP 404 avec du JSON. |
-
-Les trois classes d’exception sont volontairement simples :
-
-- [BadRequestException](HR.LeaveManagement.Application/Exceptions/BadRequestException.cs) : une donnée est invalide ou une règle métier refuse l’action. Elle accepte un message seul, ou un message accompagné des erreurs FluentValidation.
-- [ForbiddenException](HR.LeaveManagement.Application/Exceptions/ForbiddenException.cs) : l’utilisateur n’a pas le droit d’effectuer l’opération.
-- [NotFoundException](HR.LeaveManagement.Application/Exceptions/NotFoundException.cs) : la ressource recherchée n’existe pas.
-
-Elles héritent de `Exception`. L’appel `: base(message)` transmet le texte au constructeur de la classe de base ; ce texte est ensuite disponible dans `exception.Message`.
+| [Result<T>](HR.LeaveManagement.Application/Common/Results/Result.cs) | Décrire un succès ou une erreur attendue, sans dépendre d’ASP.NET Core. | `Result<Unit>.Invalid("EndDate", "Insufficient leave balance.")`, `Result<T>.NotFound(...)`, `Result<T>.Forbidden()`. |
+| [ToActionResult](HR.LeaveManagement.Api/Validation/ValidationErrorResponse.cs) | Convertir le résultat applicatif en réponse HTTP. | Validation en 400, ressource introuvable en 404, accès refusé en 403. |
+| [ApiServiceRegistration](HR.LeaveManagement.Api/ApiServiceRegistration.cs) | Harmoniser les erreurs de liaison JSON, DataAnnotations et les réponses HTTP sans corps. | Une erreur de formulaire retourne `message` et `errors`. |
+| [GlobalExceptionHandler](HR.LeaveManagement.Api/Middleware/GlobalExceptionHandler.cs) | Journaliser une exception technique et répondre en 500. | Message générique et `traceId`, sans détails techniques dans la réponse. |
 
 ```text
-Handler : détecter un problème et lancer une exception
-    → GlobalExceptionHandler : choisir le code HTTP avec des if/else
-    → Construire un objet ProblemDetails
-    → Envoyer le JSON au client
+Handler : détecter une erreur attendue et retourner Result<T>
+    → Contrôleur : ToActionResult choisit le code HTTP
+    → Blazor : afficher le message et conserver le formulaire
+
+Exception technique inattendue pendant une requête
+    → GlobalExceptionHandler : journaliser les détails
+    → Répondre en HTTP 500 avec un message générique et un traceId
 ```
 
-Le gestionnaire utilise un seul format `ProblemDetails`. Pour une `BadRequestException`, `problem.Extensions["errors"]` ajoute les messages par champ au JSON. Il n’est donc pas nécessaire d’utiliser un autre type de réponse pour la validation.
-
-Dans `BadRequestException`, une boucle parcourt les erreurs. Le dictionnaire associe le nom de chaque champ à une liste de messages, ce qui conserve plusieurs erreurs sur un même champ. Les listes sont sérialisées en tableaux JSON :
+Une validation invalide arrête le traitement avant les écritures métier et les notifications. Les erreurs par champ conservent plusieurs messages sous forme de tableaux JSON :
 
 ```json
 {
-  "type": "https://httpstatuses.com/400",
-  "title": "Validation failed",
-  "status": 400,
+  "message": "Une ou plusieurs erreurs de validation.",
   "errors": {
     "RequestComments": ["Le commentaire est trop long."]
   }
@@ -822,20 +809,19 @@ La propriété `errors` contient les règles réellement déclenchées ; le text
 
 | Situation | Réponse |
 |---|---|
-| Lecture réussie : `Ok(result)` | `200 OK` avec les données. |
+| Lecture réussie | `200 OK` avec les données déballées du résultat. |
 | Création d’un type : `CreatedAtRoute(...)` | `201 Created` avec l’identifiant et la route de détail. |
 | Création d’un utilisateur : `StatusCode(201, ...)` | `201 Created` avec l’identifiant du compte. |
-| Plusieurs commandes réussies : `NoContent()` | `204 No Content`, sans corps. |
-| `BadRequestException` | `400 Bad Request`, avec les erreurs de validation lorsqu’elles existent. |
+| Commande réussie sans donnée à retourner | `204 No Content`, sans corps. |
+| `Result<T>.Invalid(...)` ou modèle HTTP invalide | `400 Bad Request`, avec `message` et les erreurs par champ. |
 | JWT absent ou invalide sur une route protégée | `401 Unauthorized`, pris en charge par l’authentification. |
-| `ForbiddenException` ou rôle insuffisant | `403 Forbidden`. |
-| `NotFoundException` | `404 Not Found`. |
+| `Result<T>.Forbidden()` ou rôle insuffisant | `403 Forbidden`. |
+| `Result<T>.NotFound(...)` ou route inexistante | `404 Not Found`. |
+| Exception technique inattendue | `500 Internal Server Error`, au format `ProblemDetails`, avec un message générique et un `traceId`. |
 
-Les créations de demandes et d’allocations retournent actuellement `204`, et non `201`.
+Les créations de demandes et d’allocations retournent actuellement `204`.
 
-Les exceptions inconnues sont journalisées puis laissées à la gestion générale d’ASP.NET Core. Les contrôleurs ne répètent donc pas des blocs `try/catch` pour toutes les erreurs métier.
-
-Dans `Program.cs`, `AddExceptionHandler<GlobalExceptionHandler>()` enregistre le gestionnaire, `AddProblemDetails()` fournit la gestion générale des réponses d’erreur et `UseExceptionHandler()` active l’interception. `TryHandleAsync` retourne `true` quand la réponse a été envoyée, et `false` quand ASP.NET Core doit poursuivre sa gestion de l’exception.
+Dans `Program.cs`, `AddExceptionHandler<GlobalExceptionHandler>()` enregistre le gestionnaire et `UseExceptionHandler()` active l’interception des exceptions techniques. `AddProblemDetails()` enregistre les services de réponses d’erreur ; `UseApiStatusCodePages()` ajoute un message aux réponses HTTP d’erreur qui n’ont pas de corps. Les contrôleurs utilisent `ToActionResult` pour les erreurs attendues et ne répètent pas de blocs `try/catch`.
 
 ## 9. Blazor et les services techniques
 
@@ -1357,7 +1343,7 @@ Enregistrer les handlers et les validateurs dans les services, puis appeler expl
 | Requête SQL, chargement des relations | Repository de Persistence. |
 | Unicité persistante | Index ou contrainte de base, en complément des contrôles applicatifs. |
 | Atomicité de plusieurs écritures | Unité de travail transactionnelle. |
-| Traduction d’une erreur en réponse HTTP | Gestionnaire d’exceptions de l’API. |
+| Traduction d’une erreur en réponse HTTP | `ToActionResult` dans l’API pour les résultats attendus ; gestionnaire global pour les exceptions techniques. |
 | Envoi SMTP ou appel à un service externe | Implémentation technique derrière un contrat. |
 | Affichage et messages à l’utilisateur | Interface et client API. |
 
@@ -1429,7 +1415,7 @@ Cette table permet de suivre les anciennes explications ou d’anciens onglets d
 | `Application/MappingProfiles/LeaveManagementProfile.cs` | [LeaveAllocationProfile](HR.LeaveManagement.Application/MappingProfiles/LeaveAllocationProfile.cs) et [LeaveRequestProfile](HR.LeaveManagement.Application/MappingProfiles/LeaveRequestProfile.cs). `LeaveTypeProfile` reste consacré aux types. |
 | `Application/Services/LeaveRequestWorkflow.cs` | Traitements directement dans les handlers de `Features/LeaveRequest/Commands`. L’ancienne inscription du workflow dans les services a été retirée. |
 | `Application/Services/LeaveDuration.cs` | `LeaveRequestRules.GetDays`, dans [Features/LeaveRequest/Shared](HR.LeaveManagement.Application/Features/LeaveRequest/Shared/LeaveRequestRules.cs). |
-| `Application/Services/LeaveRequestAccess.cs` | `LeaveRequestRules.EnsureAllowed`, au même endroit. |
+| `Application/Services/LeaveRequestAccess.cs` | `LeaveRequestRules.CanAccess`, au même endroit. |
 
 Le code de notification auparavant rattaché au workflow est maintenant dans [LeaveRequestNotification.cs](HR.LeaveManagement.Application/Features/LeaveRequest/Shared/LeaveRequestNotification.cs), enregistré avec `AddScoped` et appelé après la transaction des handlers concernés.
 
@@ -1440,13 +1426,13 @@ Le code de notification auparavant rattaché au workflow est maintenant dans [Le
 | Demandes de congé | Commandes, queries, règles communes, transactions et notifications regroupées dans `Application/Features/LeaveRequest`. |
 | Validation | FluentValidation appelé explicitement dans les handlers ; validation des formulaires et des modèles HTTP à leurs points d’entrée respectifs. |
 | Mappings | Un profil pour les types, un pour les allocations et un pour les demandes, découverts automatiquement. |
-| Exceptions | Trois exceptions applicatives ; un gestionnaire HTTP avec des `if/else`, un format `ProblemDetails` et des erreurs par champ dans `errors`. |
+| Gestion des erreurs | `Result<T>` pour les erreurs attendues et réponses 400/403/404 ; gestionnaire global pour les exceptions techniques et réponses 500. |
 | Utilisateurs | Routes administratives, contrat applicatif, service Identity, formulaires de création/modification et protections des comptes. |
 | Jetons | Empreinte Identity dans le JWT, contrôlée à chaque appel ; renouvellement lors d’un changement de rôle. |
 | Blazor | Pages dédiées, layouts public et connecté, routage protégé, état d’authentification, formulaires validés, recherche, filtres et confirmations. |
 | Interface | Thème local vert et ivoire, menu mobile, messages d’état et tableaux défilables sur petits écrans. |
 | Suppressions | Vérification des références d’un type de congé et des données métier d’un compte, en complément des règles des demandes et allocations. |
-| Vérifications | Tests des règles, mappings, exceptions, autorisations, comptes et transactions ; parcours navigateur sur ordinateur et mobile. |
+| Vérifications | Tests des règles, résultats applicatifs, mappings, erreurs techniques, autorisations, comptes et transactions ; parcours navigateur sur ordinateur et mobile. |
 
 ### 15.3. Fichiers locaux et Git
 

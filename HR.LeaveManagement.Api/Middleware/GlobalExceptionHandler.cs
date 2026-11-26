@@ -1,7 +1,7 @@
 
-using HR.LeaveManagement.Application.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore.Internal;
 
 namespace HR.LeaveManagement.Api.Middleware;
 
@@ -20,55 +20,21 @@ public class GlobalExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
-        // 1. Choisir la réponse HTTP selon le problème rencontré.
-        int statusCode;
-        string title;
-        string? detail = null;
+        // Les erreurs attendues passent par Result<T>. Ici, seules les exceptions techniques arrivent.
+        _logger.LogError(exception, "Unhandled application exception");
+        const int statusCode = StatusCodes.Status500InternalServerError;
+        const string message = "Une erreur interne est survenue. Réessayez plus tard.";
 
-        if (exception is BadRequestException)
-        {
-            statusCode = StatusCodes.Status400BadRequest;
-            title = exception.Message;
-        }
-        else if (exception is ForbiddenException)
-        {
-            statusCode = StatusCodes.Status403Forbidden;
-            title = "Access denied";
-        }
-        else if (exception is NotFoundException)
-        {
-            statusCode = StatusCodes.Status404NotFound;
-            title = "Resource not found";
-            detail = exception.Message;
-        }
-        else
-        {
-            // Une erreur inattendue est journalisée puis confiée à ASP.NET Core.
-            _logger.LogError(exception, "Unhandled application exception");
-            return false;
-        }
-
-        // 2. Construire un seul format de réponse pour les erreurs connues.
+        // Garder les détails techniques dans les logs et fournir une référence au client.
         var problem = new ProblemDetails
         {
             Status = statusCode,
-            Title = title,
-            Detail = detail,
+            Title = message,
             Type = $"https://httpstatuses.com/{statusCode}"
         };
+        problem.Extensions["message"] = message;
+        problem.Extensions["traceId"] = httpContext.TraceIdentifier;
 
-        if (exception is BadRequestException badRequest)
-        {
-            // Extensions ajoute le champ "errors" dans le JSON envoyé au client.
-            problem.Extensions["errors"] = badRequest.ValidationErrors;
-        }
-
-        // Journaliser les erreurs métier attendues.
-        _logger.LogWarning(
-            "Request failed: {ErrorMessage}",
-            exception.Message);
-
-        // 3. Envoyer le code HTTP et les informations d'erreur au client.
         httpContext.Response.StatusCode = statusCode;
 
         await httpContext.Response.WriteAsJsonAsync(
@@ -79,4 +45,9 @@ public class GlobalExceptionHandler : IExceptionHandler
 
         return true;
     }
+
+
+  
 }
+
+

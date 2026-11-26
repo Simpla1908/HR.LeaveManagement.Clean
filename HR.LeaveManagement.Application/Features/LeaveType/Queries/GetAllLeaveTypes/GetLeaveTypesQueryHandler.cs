@@ -1,4 +1,5 @@
-﻿
+using HR.LeaveManagement.Application.Common.Results;
+
 using AutoMapper;
 using HR.LeaveManagement.Application.Contracts.Persistence;
 using MediatR;
@@ -6,7 +7,7 @@ using MediatR;
 namespace HR.LeaveManagement.Application.Features.LeaveType.Queries.GetAllLeaveTypes;
 
 public class GetLeaveTypesQueryHandler
-    : IRequestHandler<GetLeaveTypesQuery, List<LeaveTypeDto>>
+    : IRequestHandler<GetLeaveTypesQuery, Result<List<LeaveTypeDto>>>
 {
     private readonly IMapper _mapper;
     private readonly ILeaveTypeRepository _leaveTypeRepository;
@@ -19,7 +20,7 @@ public class GetLeaveTypesQueryHandler
         _leaveTypeRepository = leaveTypeRepository;
     }
 
-    public async Task<List<LeaveTypeDto>> Handle(
+    public async Task<Result<List<LeaveTypeDto>>> Handle(
         GetLeaveTypesQuery request,
         CancellationToken cancellationToken)
     {
@@ -27,6 +28,6 @@ public class GetLeaveTypesQueryHandler
 
         var data = _mapper.Map<List<LeaveTypeDto>>(leaveTypes);
 
-        return data;
+        return Result<List<LeaveTypeDto>>.Success(data);
     }
 }

@@ -1,3 +1,4 @@
+using HR.LeaveManagement.Api.Validation;
 
 using HR.LeaveManagement.Application.Features.LeaveAllocation.Queries.GetLeaveAllocationDetails;
 using HR.LeaveManagement.Application.Features.LeaveAllocation.Queries.GetLeaveAllocations;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HR.LeaveManagement.Api.Controllers;
 
 [ApiController]
+[ProducesResponseType(typeof(ValidationErrorResponse), StatusCodes.Status400BadRequest)]
 [Route("api/[controller]")]
 [Authorize]
 public class LeaveAllocationsController : ControllerBase
@@ -23,26 +25,26 @@ public class LeaveAllocationsController : ControllerBase
     // GET: api/LeaveAllocations
     [HttpGet]
     [Authorize(Roles = "Administrator")]
-    public async Task<ActionResult<List<LeaveAllocationDto>>> GetAll(
+    public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
         var result = await _sender.Send(
             new GetLeaveAllocationListQuery(),
             cancellationToken);
 
-        return Ok(result);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     [HttpGet("mine")]
     public async Task<IActionResult> GetMine(CancellationToken cancellationToken)
     {
-        return Ok(await _sender.Send(new GetLeaveAllocationListQuery { IsLoggedInUser = true }, cancellationToken));
+        var result = await _sender.Send(new GetLeaveAllocationListQuery { IsLoggedInUser = true }, cancellationToken);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     // GET: api/LeaveAllocations/5
     [HttpGet("{id:int}")]
-    [Authorize(Roles = "Administrator")]
-    public async Task<ActionResult<LeaveAllocationDetailsDto>> GetById(
+    public async Task<IActionResult> GetById(
         int id,
         CancellationToken cancellationToken)
     {
@@ -55,7 +57,7 @@ public class LeaveAllocationsController : ControllerBase
             query,
             cancellationToken);
 
-        return Ok(result);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     // POST: api/LeaveAllocations
@@ -65,9 +67,9 @@ public class LeaveAllocationsController : ControllerBase
         [FromBody] CreateLeaveAllocationCommand command,
         CancellationToken cancellationToken)
     {
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 
     // PUT: api/LeaveAllocations/5
@@ -80,12 +82,12 @@ public class LeaveAllocationsController : ControllerBase
     {
         if (id != command.Id)
         {
-            return BadRequest("Ids do not match.");
+            return this.InvalidField("Id", "Route Id and command Id must match.");
         }
 
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 
     // DELETE: api/LeaveAllocations/5
@@ -100,8 +102,8 @@ public class LeaveAllocationsController : ControllerBase
             Id = id
         };
 
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 }

@@ -32,12 +32,16 @@ else
     private LeaveTypeModel? form, deleteTarget;
     private string search = "";
     private List<LeaveTypeModel> Filtered => types.Where(x => x.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Name).ToList();
-    protected override async Task LoadAsync() => types = await Api.GetTypesAsync();
+    protected override async Task LoadAsync()
+    {
+        var result = await Api.GetTypesAsync();
+        if (Accept(result)) types = result.Value!;
+    }
     private Task Refresh() => RunAsync(LoadAsync);
     private void NewType() => form = new();
     private void Close() => form = null;
     private void CancelDelete() => deleteTarget = null;
     private void Edit(LeaveTypeModel item) => form = new() { Id = item.Id, Name = item.Name, DefaultDays = item.DefaultDays };
-    private Task Save() => RunAsync(async () => { await Api.SaveTypeAsync(form!); form = null; await LoadAsync(); }, "Le type de congé a été enregistré.");
-    private Task Delete() => RunAsync(async () => { var id = deleteTarget!.Id; deleteTarget = null; await Api.DeleteTypeAsync(id); if (form?.Id == id) form = null; await LoadAsync(); }, "Le type de congé a été supprimé.");
+    private Task Save() => RunAsync(async () => { if (!Accept(await Api.SaveTypeAsync(form!))) return; form = null; await LoadAsync(); }, "Le type de congé a été enregistré.");
+    private Task Delete() => RunAsync(async () => { var id = deleteTarget!.Id; deleteTarget = null; if (!Accept(await Api.DeleteTypeAsync(id))) return; if (form?.Id == id) form = null; await LoadAsync(); }, "Le type de congé a été supprimé.");
 }

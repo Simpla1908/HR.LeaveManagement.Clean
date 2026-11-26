@@ -1,3 +1,4 @@
+using HR.LeaveManagement.Api.Validation;
 
 using HR.LeaveManagement.Application.Features.LeaveRequest.Commands.CancelLeaveRequest;
 using HR.LeaveManagement.Application.Features.LeaveRequest.Commands.ChangeLeaveRequestApproval;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HR.LeaveManagement.Api.Controllers;
 
 [ApiController]
+[ProducesResponseType(typeof(ValidationErrorResponse), StatusCodes.Status400BadRequest)]
 [Route("api/[controller]")]
 [Authorize]
 public class LeaveRequestsController : ControllerBase
@@ -36,13 +38,14 @@ public class LeaveRequestsController : ControllerBase
             },
             cancellationToken);
 
-        return Ok(result);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     [HttpGet("mine")]
     public async Task<IActionResult> GetMine(CancellationToken cancellationToken)
     {
-        return Ok(await _sender.Send(new GetLeaveRequestListQuery { IsLoggedInUser = true }, cancellationToken));
+        var result = await _sender.Send(new GetLeaveRequestListQuery { IsLoggedInUser = true }, cancellationToken);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     // GET: api/LeaveRequests/5
@@ -55,7 +58,7 @@ public class LeaveRequestsController : ControllerBase
             new GetLeaveRequestDetailQuery { Id = id },
             cancellationToken);
 
-        return Ok(result);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     // POST: api/LeaveRequests
@@ -64,9 +67,9 @@ public class LeaveRequestsController : ControllerBase
         [FromBody] CreateLeaveRequestCommand command,
         CancellationToken cancellationToken)
     {
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 
     // PUT: api/LeaveRequests/5
@@ -78,12 +81,12 @@ public class LeaveRequestsController : ControllerBase
     {
         if (id != command.Id)
         {
-            return BadRequest("Ids do not match.");
+            return this.InvalidField("Id", "Route Id and command Id must match.");
         }
 
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 
     // PUT: api/LeaveRequests/5/cancel
@@ -92,11 +95,11 @@ public class LeaveRequestsController : ControllerBase
         int id,
         CancellationToken cancellationToken)
     {
-        await _sender.Send(
+        var result = await _sender.Send(
             new CancelLeaveRequestCommand { Id = id },
             cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 
     // PUT: api/LeaveRequests/5/approval
@@ -109,12 +112,12 @@ public class LeaveRequestsController : ControllerBase
     {
         if (id != command.Id)
         {
-            return BadRequest("Ids do not match.");
+            return this.InvalidField("Id", "Route Id and command Id must match.");
         }
 
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 
     // DELETE: api/LeaveRequests/5
@@ -124,10 +127,10 @@ public class LeaveRequestsController : ControllerBase
         int id,
         CancellationToken cancellationToken)
     {
-        await _sender.Send(
+        var result = await _sender.Send(
             new DeleteLeaveRequestCommand { Id = id },
             cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 }

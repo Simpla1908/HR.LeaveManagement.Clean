@@ -53,8 +53,7 @@ public sealed class ApplicationStatsRepository(HrDatabaseContext context, IUnitO
             await context.SaveChangesAsync(cancellationToken);
             return stat;
         }, cancellationToken);
-
-    private static decimal? RoundDays(decimal? days) =>
+     private static decimal? RoundDays(decimal? days) =>
         days.HasValue ? Math.Round(days.Value, 2, MidpointRounding.AwayFromZero) : null;
 
     private static decimal Percentage(int count, int total) =>

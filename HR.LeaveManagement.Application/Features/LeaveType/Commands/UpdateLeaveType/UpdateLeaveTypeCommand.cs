@@ -1,9 +1,10 @@
-﻿
+using HR.LeaveManagement.Application.Common.Results;
+
 using MediatR;
 
 namespace HR.LeaveManagement.Application.Features.LeaveType.Commands.UpdateLeaveType;
 
-public class UpdateLeaveTypeCommand : IRequest<Unit>
+public class UpdateLeaveTypeCommand : IRequest<Result<Unit>>
 {
     public int Id { get; set; }
 

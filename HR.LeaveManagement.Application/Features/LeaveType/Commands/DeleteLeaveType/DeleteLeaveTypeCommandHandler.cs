@@ -1,6 +1,6 @@
-﻿
+using HR.LeaveManagement.Application.Common.Results;
+
 using HR.LeaveManagement.Application.Contracts.Persistence;
-using HR.LeaveManagement.Application.Exceptions;
 using HR.LeaveManagement.Domain;
 using MediatR;
 
@@ -8,7 +8,7 @@ namespace HR.LeaveManagement.Application.Features.LeaveType.Commands.DeleteLeave
 
 
 public class DeleteLeaveTypeCommandHandler
-    : IRequestHandler<DeleteLeaveTypeCommand, Unit>
+    : IRequestHandler<DeleteLeaveTypeCommand, Result<Unit>>
 {
     private readonly ILeaveTypeRepository _repository;
 
@@ -18,7 +18,7 @@ public class DeleteLeaveTypeCommandHandler
         _repository = repository;
     }
 
-    public async Task<Unit> Handle(
+    public async Task<Result<Unit>> Handle(
         DeleteLeaveTypeCommand request,
         CancellationToken cancellationToken)
     {
@@ -26,18 +26,17 @@ public class DeleteLeaveTypeCommandHandler
 
         if (leaveType is null)
         {
-            throw new NotFoundException(
-                nameof(LeaveType),
+            return Result<Unit>.NotFound(nameof(LeaveType),
                 request.Id);
         }
 
         if (await _repository.IsInUseAsync(request.Id))
         {
-            throw new BadRequestException("Ce type de congé est utilisé par des demandes ou des allocations et ne peut pas être supprimé.");
+            return Result<Unit>.Invalid("Id", "Ce type de congé est utilisé par des demandes ou des allocations et ne peut pas être supprimé.");
         }
 
         await _repository.DeleteAsync(leaveType);
 
-        return Unit.Value;
+        return Result<Unit>.Success(Unit.Value);
     }
 }

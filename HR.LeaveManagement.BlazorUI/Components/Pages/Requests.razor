@@ -50,15 +50,22 @@ else
     private bool deleting;
     private List<LeaveRequestModel> Filtered => requests.Where(x => (status.Length == 0 || x.Status == status)
         && $"{x.LeaveType.Name} {x.Employee?.Email}".Contains(search, StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.Id).ToList();
-    protected override async Task LoadAsync() { requests = await Api.GetRequestsAsync(); types = await Api.GetTypesAsync(); }
+    protected override async Task LoadAsync()
+    {
+        var requestResult = await Api.GetRequestsAsync();
+        if (!Accept(requestResult)) return;
+        requests = requestResult.Value!;
+        var typeResult = await Api.GetTypesAsync();
+        if (Accept(typeResult)) types = typeResult.Value!;
+    }
     private Task Refresh() => RunAsync(LoadAsync);
     private void NewRequest() => form = new();
     private void Close() => form = null;
     private void Edit(LeaveRequestModel item) => form = new() { Id = item.Id, LeaveTypeId = item.LeaveTypeId, StartDate = item.StartDate, EndDate = item.EndDate, RequestComments = item.RequestComments ?? "" };
-    private Task Save() => RunAsync(async () => { await Api.SaveRequestAsync(form!); form = null; await LoadAsync(); }, "Votre demande a été enregistrée.");
-    private Task Approve(int id, bool approved) => RunAsync(async () => { await Api.ApproveAsync(id, approved); await LoadAsync(); }, "La décision a été enregistrée.");
+    private Task Save() => RunAsync(async () => { if (!Accept(await Api.SaveRequestAsync(form!))) return; form = null; await LoadAsync(); }, "Votre demande a été enregistrée.");
+    private Task Approve(int id, bool approved) => RunAsync(async () => { if (!Accept(await Api.ApproveAsync(id, approved))) return; await LoadAsync(); }, "La décision a été enregistrée.");
     private void AskCancel(LeaveRequestModel item) { target = item; deleting = false; }
     private void AskDelete(LeaveRequestModel item) { target = item; deleting = true; }
     private void CancelConfirmation() => target = null;
-    private Task Confirm() => RunAsync(async () => { var id = target!.Id; target = null; if (deleting) await Api.DeleteRequestAsync(id); else await Api.CancelAsync(id); if (form?.Id == id) form = null; await LoadAsync(); }, "La demande a été mise à jour.");
+    private Task Confirm() => RunAsync(async () => { var id = target!.Id; target = null; var result = deleting ? await Api.DeleteRequestAsync(id) : await Api.CancelAsync(id); if (!Accept(result)) return; if (form?.Id == id) form = null; await LoadAsync(); }, "La demande a été mise à jour.");
 }

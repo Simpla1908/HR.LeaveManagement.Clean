@@ -41,7 +41,7 @@
     private void TogglePassword() => showPassword = !showPassword;
     private Task SignIn() => RunAsync(async () =>
     {
-        await Api.LoginAsync(model);
+        if (!Accept(await Api.LoginAsync(model))) return;
         model.Password = "";
         Navigation.NavigateTo("/");
     });

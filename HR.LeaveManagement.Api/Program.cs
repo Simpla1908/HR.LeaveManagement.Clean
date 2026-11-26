@@ -23,7 +23,7 @@ try
     // ============================================
 
     // Contrôleurs ASP.NET Core.
-    builder.Services.AddControllers();
+    builder.Services.AddApiControllers();
 
     // Disponibilité de l'API (sans vérification des dépendances externes).
     builder.Services.AddHealthChecks();
@@ -85,6 +85,7 @@ try
 
     // Intercepter les exceptions non traitées.
     app.UseExceptionHandler();
+    app.UseApiStatusCodePages();
 
     // Swagger seulement en développement.
     if (app.Environment.IsDevelopment())

@@ -7,8 +7,8 @@ public class ChangeLeaveRequestApprovalCommandValidator : AbstractValidator<Chan
 {
     public ChangeLeaveRequestApprovalCommandValidator()
     {
-        RuleFor(p => p.Approved)
-            .NotNull()
-            .WithMessage("Approval status cannot be null");
+        RuleFor(p => p.Id)
+            .GreaterThan(0)
+            .WithMessage("Id must be greater than 0");
     }
 }

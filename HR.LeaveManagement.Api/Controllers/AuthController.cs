@@ -1,5 +1,6 @@
-﻿
+
 using HR.LeaveManagement.Application.Contracts.Identity;
+using HR.LeaveManagement.Api.Validation;
 using HR.LeaveManagement.Application.Models.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +9,7 @@ using System.Security.Claims;
 namespace HR.LeaveManagement.Api.Controllers;
 
 [ApiController]
+[ProducesResponseType(typeof(ValidationErrorResponse), StatusCodes.Status400BadRequest)]
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
@@ -25,18 +27,20 @@ public class AuthController : ControllerBase
     // Authentification de l'utilisateur.
     [AllowAnonymous]
     [HttpPost("login")]
-    public async Task<ActionResult<AuthResponse>> Login(
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Login(
         AuthRequest request)
     {
         var response = await _authService.Login(request);
 
-        return Ok(response);
+        return this.ToActionResult(response, value => Ok(value));
     }
 
     // Inscription temporaire pour notre laboratoire local.
     [AllowAnonymous]
     [HttpPost("register")]
-    public async Task<ActionResult<RegistrationResponse>> Register(
+    [ProducesResponseType(typeof(RegistrationResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Register(
         RegistrationRequest request)
     {
         if (!_environment.IsDevelopment())
@@ -46,7 +50,7 @@ public class AuthController : ControllerBase
 
         var response = await _authService.Register(request);
 
-        return Ok(response);
+        return this.ToActionResult(response, value => Ok(value));
     }
 
     // Récupérer les informations de l'utilisateur connecté.

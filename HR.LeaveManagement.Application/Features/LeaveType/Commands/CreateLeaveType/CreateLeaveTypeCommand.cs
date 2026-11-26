@@ -1,9 +1,10 @@
-﻿
+using HR.LeaveManagement.Application.Common.Results;
+
 using MediatR;
 
 namespace HR.LeaveManagement.Application.Features.LeaveType.Commands.CreateLeaveType;
 
-public class CreateLeaveTypeCommand : IRequest<int>
+public class CreateLeaveTypeCommand : IRequest<Result<int>>
 {
     public string Name { get; set; } = string.Empty;
     public int DefaultDays { get; set; }

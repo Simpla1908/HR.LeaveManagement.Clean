@@ -1,14 +1,14 @@
-﻿
+using HR.LeaveManagement.Application.Common.Results;
+
 using AutoMapper;
 using HR.LeaveManagement.Application.Contracts.Persistence;
-using HR.LeaveManagement.Application.Exceptions;
 using HR.LeaveManagement.Domain;
 using MediatR;
 
 namespace HR.LeaveManagement.Application.Features.LeaveType.Queries.GetLeaveTypeDetails;
 
 public class GetLeaveTypeDetailsQueryHandler
-    : IRequestHandler<GetLeaveTypeDetailsQuery, LeaveTypeDetailsDto>
+    : IRequestHandler<GetLeaveTypeDetailsQuery, Result<LeaveTypeDetailsDto>>
 {
     private readonly IMapper _mapper;
     private readonly ILeaveTypeRepository _leaveTypeRepository;
@@ -21,7 +21,7 @@ public class GetLeaveTypeDetailsQueryHandler
         _leaveTypeRepository = leaveTypeRepository;
     }
 
-    public async Task<LeaveTypeDetailsDto> Handle(
+    public async Task<Result<LeaveTypeDetailsDto>> Handle(
         GetLeaveTypeDetailsQuery request,
         CancellationToken cancellationToken)
     {
@@ -30,11 +30,11 @@ public class GetLeaveTypeDetailsQueryHandler
 
         if (leaveType == null)
         {
-            throw new NotFoundException(
+            return Result<LeaveTypeDetailsDto>.NotFound(
                 nameof(LeaveType),
                 request.Id);
         }
 
-        return _mapper.Map<LeaveTypeDetailsDto>(leaveType);
+        return Result<LeaveTypeDetailsDto>.Success(_mapper.Map<LeaveTypeDetailsDto>(leaveType));
     }
 }

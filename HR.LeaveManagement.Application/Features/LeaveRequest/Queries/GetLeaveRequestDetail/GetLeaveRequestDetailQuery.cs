@@ -1,4 +1,5 @@
-﻿using HR.LeaveManagement.Application.DTOs;
+using HR.LeaveManagement.Application.Common.Results;
+using HR.LeaveManagement.Application.DTOs;
 using HR.LeaveManagement.Application.Features.LeaveRequest.Queries.GetLeaveRequestDetail;
 using MediatR;
 using System;
@@ -7,7 +8,7 @@ using System.Text;
 
 namespace HR.LeaveManagement.Application.Features.LeaveRequests.Requests.Queries;
 
-public class GetLeaveRequestDetailQuery : IRequest<LeaveRequestDetailsDto>
+public class GetLeaveRequestDetailQuery : IRequest<Result<LeaveRequestDetailsDto>>
 {
     public int Id { get; set; }
 }

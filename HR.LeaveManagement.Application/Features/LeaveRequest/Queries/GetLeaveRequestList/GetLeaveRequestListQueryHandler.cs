@@ -1,3 +1,4 @@
+using HR.LeaveManagement.Application.Common.Results;
 using AutoMapper;
 using HR.LeaveManagement.Application.Contracts.Identity;
 using HR.LeaveManagement.Application.Contracts.Persistence;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace HR.LeaveManagement.Application.Features.LeaveRequests.Handlers.Queries
 {
-    public class GetLeaveRequestListQueryHandler : IRequestHandler<GetLeaveRequestListQuery, List<LeaveRequestListDto>>
+    public class GetLeaveRequestListQueryHandler : IRequestHandler<GetLeaveRequestListQuery, Result<List<LeaveRequestListDto>>>
     {
         private readonly ILeaveRequestRepository _leaveRequestRepository;
         private readonly IMapper _mapper;
@@ -21,7 +22,7 @@ namespace HR.LeaveManagement.Application.Features.LeaveRequests.Handlers.Queries
             this._userService = userService;
         }
 
-        public async Task<List<LeaveRequestListDto>> Handle(GetLeaveRequestListQuery request, CancellationToken cancellationToken)
+        public async Task<Result<List<LeaveRequestListDto>>> Handle(GetLeaveRequestListQuery request, CancellationToken cancellationToken)
         {
 
             var leaveRequests = new List<Domain.LeaveRequest>();
@@ -30,7 +31,8 @@ namespace HR.LeaveManagement.Application.Features.LeaveRequests.Handlers.Queries
             // Check if it is logged in employee
             if (request.IsLoggedInUser || !_userService.IsAdministrator)
             {
-                var userId = _userService.UserId ?? throw new HR.LeaveManagement.Application.Exceptions.ForbiddenException();
+                var userId = _userService.UserId;
+                if (string.IsNullOrEmpty(userId)) return Result<List<LeaveRequestListDto>>.Forbidden();
                 leaveRequests = await _leaveRequestRepository.GetLeaveRequestsWithDetails(userId);
 
                 var employee = await _userService.GetEmployee(userId);
@@ -50,7 +52,7 @@ namespace HR.LeaveManagement.Application.Features.LeaveRequests.Handlers.Queries
                 }
             }
 
-            return requests;
+            return Result<List<LeaveRequestListDto>>.Success(requests);
         }
     }
 }

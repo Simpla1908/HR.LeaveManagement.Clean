@@ -1,9 +1,10 @@
-﻿using HR.LeaveManagement.Application.DTOs.LeaveRequest;
+using HR.LeaveManagement.Application.Common.Results;
+using HR.LeaveManagement.Application.DTOs.LeaveRequest;
 using MediatR;
 
 namespace HR.LeaveManagement.Application.Features.LeaveRequest.Commands.UpdateLeaveRequest;
 
-public class UpdateLeaveRequestCommand : BaseLeaveRequest, IRequest<Unit>
+public class UpdateLeaveRequestCommand : BaseLeaveRequest, IRequest<Result<Unit>>
 {
     public int Id { get; set; }
     public string RequestComments { get; set; } = string.Empty;

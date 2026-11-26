@@ -1,15 +1,14 @@
-﻿
+using HR.LeaveManagement.Application.Common.Results;
+
 using AutoMapper;
 using FluentValidation;
 using HR.LeaveManagement.Application.Contracts.Persistence;
-using HR.LeaveManagement.Application.Exceptions;
-using HR.LeaveManagement.Domain;
 using MediatR;
 
 namespace HR.LeaveManagement.Application.Features.LeaveType.Commands.CreateLeaveType;
 
 public class CreateLeaveTypeCommandHandler
-    : IRequestHandler<CreateLeaveTypeCommand, int>
+    : IRequestHandler<CreateLeaveTypeCommand, Result<int>>
 {
     private readonly IMapper _mapper;
     private readonly ILeaveTypeRepository _leaveTypeRepository;
@@ -25,7 +24,7 @@ public class CreateLeaveTypeCommandHandler
         _validator = validator;
     }
 
-    public async Task<int> Handle(
+    public async Task<Result<int>> Handle(
         CreateLeaveTypeCommand request,
         CancellationToken cancellationToken)
     {
@@ -33,13 +32,13 @@ public class CreateLeaveTypeCommandHandler
         var validationResult = await _validator.ValidateAsync(request, cancellationToken);
         if (!validationResult.IsValid)
         {
-            throw new BadRequestException("Validation failed", validationResult.Errors);
+            return Result<int>.Invalid(validationResult.Errors);
         }
 
         var leaveType = _mapper.Map<Domain.LeaveType>(request);
 
         await _leaveTypeRepository.CreateAsync(leaveType);
 
-        return leaveType.Id;
+        return Result<int>.Success(leaveType.Id);
     }
 }

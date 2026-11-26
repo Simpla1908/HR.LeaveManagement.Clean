@@ -26,8 +26,13 @@
     private List<LeaveTypeModel> types = [];
     protected override async Task LoadAsync()
     {
-        allocations = await Api.GetAllocationsAsync();
-        requests = await Api.GetRequestsAsync();
-        types = await Api.GetTypesAsync();
+        var allocationResult = await Api.GetAllocationsAsync();
+        if (!Accept(allocationResult)) return;
+        allocations = allocationResult.Value!;
+        var requestResult = await Api.GetRequestsAsync();
+        if (!Accept(requestResult)) return;
+        requests = requestResult.Value!;
+        var typeResult = await Api.GetTypesAsync();
+        if (Accept(typeResult)) types = typeResult.Value!;
     }
 }

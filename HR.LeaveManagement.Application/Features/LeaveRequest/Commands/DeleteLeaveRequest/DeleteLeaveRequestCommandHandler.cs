@@ -1,6 +1,6 @@
+using HR.LeaveManagement.Application.Common.Results;
 using HR.LeaveManagement.Application.Contracts.Identity;
 using HR.LeaveManagement.Application.Contracts.Persistence;
-using HR.LeaveManagement.Application.Exceptions;
 using HR.LeaveManagement.Application.Features.LeaveRequest.Shared;
 using MediatR;
 
@@ -11,29 +11,28 @@ public sealed class DeleteLeaveRequestCommandHandler(
     ILeaveRequestRepository requests,
     IUserService user,
     IUnitOfWork unitOfWork)
-    : IRequestHandler<DeleteLeaveRequestCommand, Unit>
+    : IRequestHandler<DeleteLeaveRequestCommand, Result<Unit>>
 {
-    public async Task<Unit> Handle(DeleteLeaveRequestCommand request, CancellationToken cancellationToken)
+    public async Task<Result<Unit>> Handle(DeleteLeaveRequestCommand request, CancellationToken cancellationToken)
     {
         if (!user.IsAdministrator)
         {
-            throw new ForbiddenException();
+            return Result<Unit>.Forbidden();
         }
 
-        await unitOfWork.ExecuteAsync(async () =>
+        return await unitOfWork.ExecuteAsync(async () =>
         {
-            var entity = await requests.GetByIdAsync(request.Id)
-                ?? throw new NotFoundException(nameof(Domain.LeaveRequest), request.Id);
-            LeaveRequestRules.EnsureAllowed(user, entity);
+            var entity = await requests.GetByIdAsync(request.Id);
+            if (entity is null) return Result<Unit>.NotFound(nameof(Domain.LeaveRequest), request.Id);
+            if (!LeaveRequestRules.CanAccess(user, entity)) return Result<Unit>.Forbidden();
 
             if (entity.Approved == true && !entity.Cancelled)
             {
-                throw new BadRequestException("Cancel an approved request before deleting it.");
+                return Result<Unit>.Invalid("Id", "Cancel an approved request before deleting it.");
             }
 
             await requests.DeleteAsync(entity);
-            return true;
+            return Result<Unit>.Success(Unit.Value);
         }, cancellationToken);
-        return Unit.Value;
     }
 }

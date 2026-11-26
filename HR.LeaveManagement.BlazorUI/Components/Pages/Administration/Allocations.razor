@@ -57,9 +57,17 @@ else
         ?? (item.EmployeeId == Api.User?.UserId ? Api.User.UserName : item.EmployeeId);
     protected override async Task LoadAsync()
     {
-        allocations = await Api.GetAllocationsAsync();
-        types = await Api.GetTypesAsync();
-        if (IsAdmin) users = await Api.GetUsersAsync();
+        var allocationResult = await Api.GetAllocationsAsync();
+        if (!Accept(allocationResult)) return;
+        allocations = allocationResult.Value!;
+        var typeResult = await Api.GetTypesAsync();
+        if (!Accept(typeResult)) return;
+        types = typeResult.Value!;
+        if (IsAdmin)
+        {
+            var userResult = await Api.GetUsersAsync();
+            if (Accept(userResult)) users = userResult.Value!;
+        }
     }
     private Task Refresh() => RunAsync(LoadAsync);
     private void NewAllocation() => form = new() { Period = DateTime.UtcNow.Year };
@@ -72,8 +80,9 @@ else
     }
     private Task Save() => RunAsync(async () =>
     {
-        if (form!.Id == 0) await Api.AllocateAsync(form.LeaveTypeId); else await Api.SaveAllocationAsync(form);
+        var result = form!.Id == 0 ? await Api.AllocateAsync(form.LeaveTypeId) : await Api.SaveAllocationAsync(form);
+        if (!Accept(result)) return;
         form = null; await LoadAsync();
     }, "Les allocations ont été mises à jour.");
-    private Task Delete() => RunAsync(async () => { var id = deleteTarget!.Id; deleteTarget = null; await Api.DeleteAllocationAsync(id); if (form?.Id == id) form = null; await LoadAsync(); }, "L'allocation a été supprimée.");
+    private Task Delete() => RunAsync(async () => { var id = deleteTarget!.Id; deleteTarget = null; if (!Accept(await Api.DeleteAllocationAsync(id))) return; if (form?.Id == id) form = null; await LoadAsync(); }, "L'allocation a été supprimée.");
 }

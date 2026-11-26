@@ -2,6 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HR.LeaveManagement.Application.Models.Identity;
+using HR.LeaveManagement.Application.Contracts.Identity;
+using HR.LeaveManagement.Application.Contracts.Persistence;
+using HR.LeaveManagement.Identity.DbContext;
+using HR.LeaveManagement.Identity.Services;
+using Microsoft.EntityFrameworkCore;
 using HR.LeaveManagement.Identity.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +15,71 @@ namespace HR.LeaveManagement.Persistence.IntegrationTests;
 
 public class UserAdministrationTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
+    [Fact]
+    public async Task Failed_update_does_not_leave_changes_for_a_later_save_in_the_same_scope()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var provider = scope.ServiceProvider;
+        var context = provider.GetRequiredService<HrLeaveManagementIdentityDbContext>();
+        var manager = provider.GetRequiredService<UserManager<ApplicationUser>>();
+        var account = (await manager.FindByIdAsync(fixture.OtherEmployeeId))!;
+        var originalName = account.FirstName;
+        var service = new UserAdministrationService(manager, context, new Administrator(),
+            provider.GetRequiredService<ILeaveRequestRepository>(), provider.GetRequiredService<ILeaveAllocationRepository>());
+        var result = await service.UpdateAsync(account.Id, new UserDetailsRequest
+        {
+            FirstName = "Should not be saved", LastName = account.LastName, UserName = account.UserName!,
+            Email = "employee@example.test", Role = "Employee"
+        });
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Email", result.Errors.Keys);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var saved = await context.Users.AsNoTracking().SingleAsync(x => x.Id == account.Id, TestContext.Current.CancellationToken);
+        Assert.Equal("other@example.test", saved.Email);
+        Assert.Equal(originalName, saved.FirstName);
+    }
+
+    private sealed class Administrator : IUserService
+    {
+        public string UserId => "administrator";
+        public bool IsAdministrator => true;
+        public Task<Employee?> GetEmployee(string userId) => Task.FromResult<Employee?>(null);
+        public Task<List<Employee>> GetEmployees() => Task.FromResult(new List<Employee>());
+    }
+
+    [Fact]
+    public async Task Direct_registration_validation_returns_a_result_without_creating_an_account()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+        var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var email = $"invalid-{Guid.NewGuid():N}@example.test";
+        var result = await auth.Register(new RegistrationRequest
+        {
+            FirstName = "Alice", LastName = "Martin", UserName = "test-" + Guid.NewGuid().ToString("N"),
+            Email = email, Password = "lowercaseonly"
+        });
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Password", result.Errors.Keys);
+        Assert.Null(await manager.FindByEmailAsync(email));
+    }
+
+    [Fact]
+    public async Task Invalid_credentials_are_returned_without_exception()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+        var result = await auth.Login(new AuthRequest { Email = "absent@example.test", Password = "Test!Pass123" });
+        Assert.False(result.IsSuccess);
+        Assert.Equal(["Invalid email or password."], result.Errors[""]);
+        using var client = fixture.CreateClient();
+        using var response = await client.PostAsJsonAsync("api/auth/login", new { email = "absent@example.test", password = "Test!Pass123" },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Une ou plusieurs erreurs de validation.", body.GetProperty("message").GetString());
+        Assert.NotEmpty(body.GetProperty("errors").GetProperty("").EnumerateArray());
+    }
     [Fact]
     public async Task Administrator_can_create_edit_change_role_and_delete_an_account()
     {
@@ -116,6 +186,11 @@ public class UserAdministrationTests(ApiFixture fixture) : IClassFixture<ApiFixt
         { firstName = "Test", lastName = "User", userName = "duplicate-user", email = "employee@example.test", password = "Test!Pass123", role = "Employee" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+        var invalidBody = await invalid.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var duplicateBody = await duplicate.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Une ou plusieurs erreurs de validation.", invalidBody.GetProperty("message").GetString());
+        Assert.NotEmpty(invalidBody.GetProperty("errors").GetProperty("Role").EnumerateArray());
+        Assert.NotEmpty(duplicateBody.GetProperty("errors").GetProperty("Email").EnumerateArray());
         var after = await admin.GetFromJsonAsync<List<UserSummary>>("api/users", TestContext.Current.CancellationToken);
         Assert.Equal(before!.Count, after!.Count);
     }

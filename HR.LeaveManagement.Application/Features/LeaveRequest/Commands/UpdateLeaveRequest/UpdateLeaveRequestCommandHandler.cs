@@ -1,8 +1,8 @@
+using HR.LeaveManagement.Application.Common.Results;
 using AutoMapper;
 using FluentValidation;
 using HR.LeaveManagement.Application.Contracts.Identity;
 using HR.LeaveManagement.Application.Contracts.Persistence;
-using HR.LeaveManagement.Application.Exceptions;
 using HR.LeaveManagement.Application.Features.LeaveRequest.Shared;
 using MediatR;
 
@@ -17,48 +17,51 @@ public sealed class UpdateLeaveRequestCommandHandler(
     IMapper mapper,
     LeaveRequestNotification notification,
     IValidator<UpdateLeaveRequestCommand> validator)
-    : IRequestHandler<UpdateLeaveRequestCommand, Unit>
+    : IRequestHandler<UpdateLeaveRequestCommand, Result<Unit>>
 {
-    public async Task<Unit> Handle(UpdateLeaveRequestCommand request, CancellationToken cancellationToken)
+    public async Task<Result<Unit>> Handle(UpdateLeaveRequestCommand request, CancellationToken cancellationToken)
     {
         // Vérifier les données avant de lancer le traitement métier.
         var validationResult = await validator.ValidateAsync(request, cancellationToken);
         if (!validationResult.IsValid)
         {
-            throw new BadRequestException("Validation failed", validationResult.Errors);
+            return Result<Unit>.Invalid(validationResult.Errors);
         }
 
-        var employeeId = await unitOfWork.ExecuteAsync(async () =>
+        var result = await unitOfWork.ExecuteAsync(async () =>
         {
-            var entity = await requests.GetByIdAsync(request.Id)
-                ?? throw new NotFoundException(nameof(Domain.LeaveRequest), request.Id);
-            LeaveRequestRules.EnsureAllowed(user, entity);
+            var entity = await requests.GetByIdAsync(request.Id);
+            if (entity is null) return Result<string>.NotFound(nameof(Domain.LeaveRequest), request.Id);
+            if (!LeaveRequestRules.CanAccess(user, entity)) return Result<string>.Forbidden();
 
             if (entity.Approved.HasValue || entity.Cancelled)
             {
-                throw new BadRequestException("Only pending requests can be edited.");
+                return Result<string>.Invalid("Id", "Only pending requests can be edited.");
             }
 
             if (request.Cancelled)
             {
-                throw new BadRequestException("Use the cancellation action to cancel a request.");
+                return Result<string>.Invalid("Cancelled", "Use the cancellation action to cancel a request.");
             }
 
             var days = LeaveRequestRules.GetDays(request.StartDate, request.EndDate);
-            var allocation = await allocations.GetUserAllocations(entity.RequestingEmployeeId, request.LeaveTypeId, request.StartDate.Year)
-                ?? throw new BadRequestException("No allocation exists for this leave type and year.");
+            if (!days.IsSuccess) return Result<string>.Invalid(days.Errors);
+            var allocation = await allocations.GetUserAllocations(entity.RequestingEmployeeId, request.LeaveTypeId, request.StartDate.Year);
+            if (allocation is null)
+                return Result<string>.Invalid("LeaveTypeId", "No allocation exists for this leave type and year.");
 
-            if (days > allocation.NumberOfDays)
+            if (days.Value > allocation.NumberOfDays)
             {
-                throw new BadRequestException("Insufficient leave balance.");
+                return Result<string>.Invalid("EndDate", "Insufficient leave balance.");
             }
 
             mapper.Map(request, entity);
             await requests.UpdateAsync(entity);
-            return entity.RequestingEmployeeId;
+            return Result<string>.Success(entity.RequestingEmployeeId);
         }, cancellationToken);
 
-        await notification.SendAsync(employeeId, "Leave request updated");
-        return Unit.Value;
+        if (!result.IsSuccess) return result.Map(_ => Unit.Value);
+        await notification.SendAsync(result.Value!, "Leave request updated");
+        return Result<Unit>.Success(Unit.Value);
     }
 }

@@ -1,4 +1,5 @@
-﻿
+using HR.LeaveManagement.Api.Validation;
+
 using HR.LeaveManagement.Application.Features.LeaveType.Commands.CreateLeaveType;
 using HR.LeaveManagement.Application.Features.LeaveType.Commands.DeleteLeaveType;
 using HR.LeaveManagement.Application.Features.LeaveType.Commands.UpdateLeaveType;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HR.LeaveManagement.Api.Controllers;
 
 [ApiController]
+[ProducesResponseType(typeof(ValidationErrorResponse), StatusCodes.Status400BadRequest)]
 [Route("api/[controller]")]
 [Authorize]
 public class LeaveTypesController : ControllerBase
@@ -25,21 +27,21 @@ public class LeaveTypesController : ControllerBase
     // GET: api/LeaveTypes
     [HttpGet]
     [ProducesResponseType(typeof(List<LeaveTypeDto>), 200)]
-    public async Task<ActionResult<List<LeaveTypeDto>>> GetAll(
+    public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
         var result = await _sender.Send(
             new GetLeaveTypesQuery(),
             cancellationToken);
 
-        return Ok(result);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     // GET: api/LeaveTypes/5
     [HttpGet("{id:int}", Name = "GetLeaveTypeById")]
     [ProducesResponseType(typeof(LeaveTypeDetailsDto), 200)]
     [ProducesResponseType(404)]
-    public async Task<ActionResult<LeaveTypeDetailsDto>> GetById(
+    public async Task<IActionResult> GetById(
         int id,
         CancellationToken cancellationToken)
     {
@@ -47,33 +49,33 @@ public class LeaveTypesController : ControllerBase
             new GetLeaveTypeDetailsQuery(id),
             cancellationToken);
 
-        return Ok(result);
+        return this.ToActionResult(result, value => Ok(value));
     }
 
     // POST: api/LeaveTypes
     [HttpPost]
     [Authorize(Roles = "Administrator")]
     [ProducesResponseType(201)]
-    [ProducesResponseType(400)]
+    [ProducesResponseType(typeof(ValidationErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create(
         [FromBody] CreateLeaveTypeCommand command,
         CancellationToken cancellationToken)
     {
-        var id = await _sender.Send(
+        var result = await _sender.Send(
             command,
             cancellationToken);
 
-        return CreatedAtRoute(
+        return this.ToActionResult(result, id => CreatedAtRoute(
             "GetLeaveTypeById",
             new { id },
-            new { id });
+            new { id }));
     }
 
     // PUT: api/LeaveTypes/5
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Administrator")]
     [ProducesResponseType(204)]
-    [ProducesResponseType(400)]
+    [ProducesResponseType(typeof(ValidationErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(404)]
     public async Task<IActionResult> Update(
         int id,
@@ -82,13 +84,12 @@ public class LeaveTypesController : ControllerBase
     {
         if (id != command.Id)
         {
-            return BadRequest(
-                "Route Id and command Id must match.");
+            return this.InvalidField("Id", "Route Id and command Id must match.");
         }
 
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 
     // DELETE: api/LeaveTypes/5
@@ -105,8 +106,8 @@ public class LeaveTypesController : ControllerBase
             Id = id
         };
 
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-        return NoContent();
+        return this.ToActionResult(result, _ => NoContent());
     }
 }

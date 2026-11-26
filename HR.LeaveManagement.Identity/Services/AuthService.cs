@@ -1,9 +1,11 @@
-﻿
+
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using HR.LeaveManagement.Application.Contracts.Identity;
-using HR.LeaveManagement.Application.Exceptions;
+using HR.LeaveManagement.Application.Common.Results;
+using HR.LeaveManagement.Application.Common.Validation;
+using HR.LeaveManagement.Identity.DbContext;
 using HR.LeaveManagement.Application.Models.Identity;
 using HR.LeaveManagement.Identity.Models;
 using Microsoft.AspNetCore.Identity;
@@ -17,27 +19,31 @@ public class AuthService : IAuthService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly JwtSettings _jwtSettings;
+    private readonly HrLeaveManagementIdentityDbContext _context;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
-        IOptions<JwtSettings> jwtSettings)
+        IOptions<JwtSettings> jwtSettings,
+        HrLeaveManagementIdentityDbContext context)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _jwtSettings = jwtSettings.Value;
+        _context = context;
     }
 
-    public async Task<AuthResponse> Login(AuthRequest request)
+    public async Task<Result<AuthResponse>> Login(AuthRequest request)
     {
+        var errors = RequestValidation.GetErrors(request);
+        if (errors.Count > 0) return Result<AuthResponse>.Invalid(errors);
         // Rechercher l'utilisateur par son adresse email.
         var user = await _userManager.FindByEmailAsync(
             request.Email);
 
         if (user is null)
         {
-            throw new BadRequestException(
-                "Invalid email or password.");
+            return Result<AuthResponse>.Invalid(string.Empty, "Invalid email or password.");
         }
 
         // Vérifier le mot de passe et prendre en compte le verrouillage.
@@ -49,25 +55,27 @@ public class AuthService : IAuthService
 
         if (!result.Succeeded)
         {
-            throw new BadRequestException(
-                "Invalid email or password.");
+            return Result<AuthResponse>.Invalid(string.Empty, "Invalid email or password.");
         }
 
         // Générer un JWT après authentification réussie.
         var token = await GenerateTokenAsync(user);
 
-        return new AuthResponse
+        return Result<AuthResponse>.Success(new AuthResponse
         {
             Id = user.Id,
             Email = user.Email ?? string.Empty,
             UserName = user.UserName ?? string.Empty,
             Token = token
-        };
+        });
     }
 
-    public async Task<RegistrationResponse> Register(
+    public async Task<Result<RegistrationResponse>> Register(
         RegistrationRequest request)
     {
+        var errors = RequestValidation.GetErrors(request);
+        if (errors.Count > 0) return Result<RegistrationResponse>.Invalid(errors);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         // Créer un utilisateur Identity.
         var user = new ApplicationUser
         {
@@ -86,11 +94,7 @@ public class AuthService : IAuthService
 
         if (!result.Succeeded)
         {
-            var errors = string.Join(
-                "; ",
-                result.Errors.Select(x => x.Description));
-
-            throw new BadRequestException(errors);
+            return Result<RegistrationResponse>.Invalid(result.GetErrors());
         }
 
         // Un compte créé ici est toujours un employé.
@@ -104,10 +108,11 @@ public class AuthService : IAuthService
                 "Could not assign the Employee role.");
         }
 
-        return new RegistrationResponse
+        await transaction.CommitAsync();
+        return Result<RegistrationResponse>.Success(new RegistrationResponse
         {
             UserId = user.Id
-        };
+        });
     }
 
     private async Task<string> GenerateTokenAsync(
