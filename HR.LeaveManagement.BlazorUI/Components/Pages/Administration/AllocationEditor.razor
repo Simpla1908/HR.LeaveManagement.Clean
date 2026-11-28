@@ -1,0 +1,65 @@
+@page "/allocations/nouvelle"
+@page "/allocations/{Id:int}/modifier"
+@attribute [Authorize(Roles = "Administrator")]
+@inherits ApiEditorBase
+<PageTitle>@Title · Congé</PageTitle>
+<PageHeader Eyebrow="CONGÉS / FORMULAIRE" Title="@Title" Description="Gérez les jours attribués aux employés.">
+    <a class="button secondary" href="/allocations">Retour à la liste</a>
+</PageHeader>
+<Feedback Error="@Error" Success="@Success" Busy="@IsBusy" />
+@if (IsReady)
+{
+    <section class="panel form-page" aria-label="@Title" @key="form">
+        <EditForm Model="form" OnValidSubmit="Save" FormName="allocation-editor">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <fieldset disabled="@IsBusy">
+                @if (form.Id == 0)
+                {
+                    <p class="muted">Créez les allocations manquantes pour tous les employés, pour l'année @DateTime.UtcNow.Year. Les soldes existants sont conservés.</p>
+                    <div class="field">
+                        <label for="allocation-type">Type de congé</label>
+                        <InputSelect id="allocation-type" class="form-select" @bind-Value="form.LeaveTypeId">
+                            <option value="0">Sélectionner un type</option>
+                            @foreach (var type in types)
+                            {
+                                <option value="@type.Id">@type.Name · @type.DefaultDays jours</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => form.LeaveTypeId" />
+                    </div>
+                    <div class="field">
+                        <label>Année d'attribution</label>
+                        <div class="readonly-value">@DateTime.UtcNow.Year</div>
+                    </div>
+                    <div class="tip">
+                        <strong>Comment fonctionne l'attribution ?</strong>
+                        <p>Chaque employé sans allocation pour ce type et cette année recevra le quota par défaut du type sélectionné.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="field">
+                        <label>Collaborateur</label>
+                        <div class="readonly-value">@editingEmployee</div>
+                    </div>
+                    <div class="field">
+                        <label>Type et année</label>
+                        <div class="readonly-value">@editingType · @form.Period</div>
+                        <small>Le type et l'année d'une allocation existante ne peuvent pas être changés.</small>
+                    </div>
+                    <div class="field">
+                        <label for="allocation-days">Nouveau solde disponible</label>
+                        <InputNumber id="allocation-days" class="form-control" min="0" @bind-Value="form.NumberOfDays" />
+                        <ValidationMessage For="() => form.NumberOfDays" />
+                    </div>
+                }
+                <div class="form-actions">
+                    <button class="button primary" type="submit">
+                        <AppIcon Name="check" />@(form.Id == 0 ? "Attribuer les quotas" : "Enregistrer")</button>
+                    <button class="button secondary" type="button" @onclick="Cancel">Annuler</button>
+                </div>
+            </fieldset>
+        </EditForm>
+    </section>
+}

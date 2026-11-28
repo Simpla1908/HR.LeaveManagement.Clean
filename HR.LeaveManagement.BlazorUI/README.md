@@ -66,7 +66,23 @@ wwwroot/app.css               Thème et adaptation aux petits écrans
 wwwroot/app.js                Ouverture des dialogues natifs
 ```
 
+Le thème commun dans `wwwroot/app.css` définit les couleurs, la typographie, les commandes, les états et les adaptations mobiles. Les boutons et champs disposent de dimensions adaptées au toucher ; les tableaux défilent dans leur propre région accessible au clavier. Les composants partagés, la navigation, la connexion, le tableau de bord et l'administration des utilisateurs séparent également leur logique dans des fichiers `.razor.cs`.
+
+`Feedback` distingue les erreurs, confirmations et chargements avec des libellés et des annonces accessibles. `EmptyState` accepte une action pour poursuivre le parcours. Les confirmations natives placent d'abord le focus sur « Annuler » et se ferment avec Échap. Le menu mobile propose aussi une fermeture avec Échap et un lien permet d'aller directement au contenu.
+
 ## Formulaires et validation
+
+Les listes et les éditeurs de congés sont des pages distinctes :
+
+| Fonction | Liste | Création | Modification |
+|---|---|---|---|
+| Types | `/types-conge` | `/types-conge/nouveau` | `/types-conge/{id}/modifier` |
+| Allocations | `/allocations` | `/allocations/nouvelle` | `/allocations/{id}/modifier` |
+| Demandes | `/demandes` | `/demandes/nouvelle` | `/demandes/{id}/modifier` |
+
+Les fichiers `.razor` de ces pages et de l'inscription contiennent la vue ; leurs fichiers `.razor.cs` contiennent l'état et les événements de présentation. `LeaveTypeEditor`, `AllocationEditor` et `RequestEditor` chargent les données depuis l'identifiant de route. `ApiEditorBase` mutualise le chargement et le retour à la liste après sauvegarde. Une erreur conserve la saisie et affiche le motif du refus. Les styles d'alignement des listes et des formulaires dédiés sont dans `wwwroot/management.css`.
+
+La présentation dépend de `Contracts/ILeaveApiClient`, implémenté par `Services/LeaveApiClient`. Le contrat et son implémentation partagent la même instance scoped pour préserver la session du circuit. Le projet Blazor reste une couche de présentation sans référence à Application, Persistence ou Identity ; les règles métier et l'accès aux données restent derrière l'API.
 
 Les pages utilisent `EditForm` avec un modèle, `OnValidSubmit`, `DataAnnotationsValidator` et des messages par champ. Les annotations dans `Models/ApiModels.cs` contrôlent les champs obligatoires, l’e-mail, la longueur et les quotas. `IValidatableObject` permet de comparer les deux dates ou les deux mots de passe.
 

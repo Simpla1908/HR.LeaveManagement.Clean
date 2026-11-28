@@ -1,18 +1,8 @@
-﻿@page "/counter"
+@page "/counter"
 
-<PageTitle>Counter</PageTitle>
-
-<h1>Counter</h1>
-
-<p role="status">Current count: @currentCount</p>
-
-<button class="btn btn-primary" @onclick="IncrementCount">Click me</button>
-
-@code {
-    private int currentCount = 0;
-
-    private void IncrementCount()
-    {
-        currentCount++;
-    }
-}
+<PageTitle>Compteur de démonstration · Congé</PageTitle>
+<PageHeader Eyebrow="DÉMONSTRATION" Title="Compteur interactif" Description="Exemple de composant Blazor, indépendant des données de congés." />
+<section class="panel form-page">
+    <p role="status">Valeur actuelle : <strong>@currentCount</strong></p>
+    <button type="button" class="button primary" @onclick="IncrementCount"><AppIcon Name="plus" />Incrémenter</button>
+</section>

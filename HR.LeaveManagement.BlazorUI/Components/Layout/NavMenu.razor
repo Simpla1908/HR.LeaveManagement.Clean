@@ -1,4 +1,3 @@
-@inject LeaveApiClient Api
 <nav class="app-nav">
     <p class="nav-caption">VOTRE ESPACE</p>
     <NavLink href="/" Match="NavLinkMatch.All" @onclick="OnNavigate"><AppIcon Name="dashboard" /><span>Vue d'ensemble</span></NavLink>
@@ -11,4 +10,3 @@
         <NavLink href="/types-conge" @onclick="OnNavigate"><AppIcon Name="calendar" /><span>Types de congé</span></NavLink>
     }
 </nav>
-@code { [Parameter] public EventCallback OnNavigate { get; set; } }

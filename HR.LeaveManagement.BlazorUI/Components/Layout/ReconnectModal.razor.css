@@ -155,3 +155,23 @@
         opacity: 0;
     }
 }
+
+/* Cohérence avec les dialogues de l'application. */
+#components-reconnect-modal {
+    width: min(440px, calc(100% - 32px));
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 28px;
+    color: var(--ink);
+    box-shadow: 0 24px 80px #173b3230;
+}
+#components-reconnect-modal button {
+    min-height: 44px;
+    padding: 11px 20px;
+    border-radius: 9px;
+    background: var(--accent);
+    font-weight: 600;
+}
+#components-reconnect-modal button:hover { background: var(--accent-hover); }
+.components-rejoining-animation div { border-color: var(--accent); }
+#components-reconnect-modal[open] { opacity: 1; }

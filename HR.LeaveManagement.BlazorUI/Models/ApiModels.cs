@@ -11,11 +11,16 @@ public sealed class LoginModel
 }
 public sealed class RegistrationModel
 {
-    [Required(ErrorMessage = "Le prénom est obligatoire.")] public string FirstName { get; set; } = "";
-    [Required(ErrorMessage = "Le nom est obligatoire.")] public string LastName { get; set; } = "";
-    [Required, MinLength(6, ErrorMessage = "L'identifiant doit contenir au moins 6 caractères.")] public string UserName { get; set; } = "";
-    [Required, EmailAddress] public string Email { get; set; } = "";
-    [Required, MinLength(8)] public string Password { get; set; } = "";
+    [Required(ErrorMessage = "Le prénom est obligatoire.")]
+    public string FirstName { get; set; } = "";
+    [Required(ErrorMessage = "Le nom est obligatoire.")]
+    public string LastName { get; set; } = "";
+    [Required(ErrorMessage = "L'identifiant est obligatoire."), MinLength(6, ErrorMessage = "L'identifiant doit contenir au moins 6 caractères.")]
+    public string UserName { get; set; } = "";
+    [Required(ErrorMessage = "L'adresse e-mail est obligatoire."), EmailAddress(ErrorMessage = "Adresse e-mail invalide.")]
+    public string Email { get; set; } = "";
+    [Required(ErrorMessage = "Le mot de passe est obligatoire."), MinLength(8, ErrorMessage = "Le mot de passe doit contenir au moins 8 caractères.")]
+    public string Password { get; set; } = "";
 }
 public sealed class CurrentUser
 {
@@ -73,12 +78,12 @@ public sealed class UserModel
 public sealed class UserFormModel : IValidatableObject
 {
     public string Id { get; set; } = "";
-    [Required(ErrorMessage = "Le prénom est obligatoire."), StringLength(100)] public string FirstName { get; set; } = "";
-    [Required(ErrorMessage = "Le nom est obligatoire."), StringLength(100)] public string LastName { get; set; } = "";
-    [Required, StringLength(100, MinimumLength = 6, ErrorMessage = "L'identifiant doit contenir entre 6 et 100 caractères.")]
+    [Required(ErrorMessage = "Le prénom est obligatoire."), StringLength(100, ErrorMessage = "100 caractères maximum.")] public string FirstName { get; set; } = "";
+    [Required(ErrorMessage = "Le nom est obligatoire."), StringLength(100, ErrorMessage = "100 caractères maximum.")] public string LastName { get; set; } = "";
+    [Required(ErrorMessage = "L'identifiant est obligatoire."), StringLength(100, MinimumLength = 6, ErrorMessage = "L'identifiant doit contenir entre 6 et 100 caractères.")]
     public string UserName { get; set; } = "";
-    [Required, EmailAddress(ErrorMessage = "Adresse e-mail invalide."), StringLength(256)] public string Email { get; set; } = "";
-    [Required, RegularExpression("^(Employee|Administrator)$")] public string Role { get; set; } = "Employee";
+    [Required(ErrorMessage = "L'adresse e-mail est obligatoire."), EmailAddress(ErrorMessage = "Adresse e-mail invalide."), StringLength(256, ErrorMessage = "256 caractères maximum.")] public string Email { get; set; } = "";
+    [Required(ErrorMessage = "Sélectionnez un rôle."), RegularExpression("^(Employee|Administrator)$", ErrorMessage = "Sélectionnez un rôle valide.")] public string Role { get; set; } = "Employee";
     public string Password { get; set; } = "";
     public string ConfirmPassword { get; set; } = "";
 

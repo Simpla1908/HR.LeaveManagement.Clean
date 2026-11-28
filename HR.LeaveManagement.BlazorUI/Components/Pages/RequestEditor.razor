@@ -1,0 +1,55 @@
+@page "/demandes/nouvelle"
+@page "/demandes/{Id:int}/modifier"
+@attribute [Authorize]
+@inherits ApiEditorBase
+<PageTitle>@Title · Congé</PageTitle>
+<PageHeader Eyebrow="CONGÉS / FORMULAIRE" Title="@Title" Description="Choisissez le type de congé et les dates de votre absence.">
+    <a class="button secondary" href="/demandes">Retour à la liste</a>
+</PageHeader>
+<Feedback Error="@Error" Success="@Success" Busy="@IsBusy" />
+@if (IsReady)
+{
+    <section class="panel form-page" aria-label="@Title" @key="form">
+        <EditForm Model="form" OnValidSubmit="Save" FormName="request-editor">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <fieldset disabled="@IsBusy">
+                <div class="form-grid three">
+                    <div class="field">
+                        <label for="request-type">Type de congé</label>
+                        <InputSelect id="request-type" class="form-select" @bind-Value="form.LeaveTypeId">
+                            <option value="0">Sélectionner un type</option>
+                            @foreach (var type in types)
+                            {
+                                <option value="@type.Id">@type.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => form.LeaveTypeId" />
+                    </div>
+                    <div class="field">
+                        <label for="request-start">Date de début</label>
+                        <InputDate id="request-start" class="form-control" @bind-Value="form.StartDate" />
+                        <ValidationMessage For="() => form.StartDate" />
+                    </div>
+                    <div class="field">
+                        <label for="request-end">Date de fin</label>
+                        <InputDate id="request-end" class="form-control" @bind-Value="form.EndDate" />
+                        <ValidationMessage For="() => form.EndDate" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="request-comment">Commentaire <span class="optional">facultatif</span>
+                    </label>
+                    <InputTextArea id="request-comment" class="form-control" rows="2" maxlength="1000" placeholder="Une précision à partager avec votre responsable ?" @bind-Value="form.RequestComments" />
+                    <ValidationMessage For="() => form.RequestComments" />
+                </div>
+                <div class="form-actions">
+                    <button class="button primary" type="submit">
+                        <AppIcon Name="check" />Enregistrer la demande</button>
+                    <button class="button secondary" type="button" @onclick="Cancel">Annuler</button>
+                    <span class="form-hint">Jours calendaires, dates incluses. Une seule année par demande.</span>
+                </div>
+            </fieldset>
+        </EditForm>
+    </section>
+}

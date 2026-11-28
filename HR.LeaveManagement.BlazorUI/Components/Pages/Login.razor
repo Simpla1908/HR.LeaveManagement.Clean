@@ -2,8 +2,6 @@
 @page "/login"
 @layout AuthLayout
 @inherits ApiPageBase
-@inject NavigationManager Navigation
-@inject IWebHostEnvironment Environment
 
 <PageTitle>Connexion · Congé</PageTitle>
 <section class="auth-story">
@@ -15,13 +13,13 @@
 <section class="auth-form-side">
     <div class="auth-form-card">
         <span class="section-label">BIENVENUE DANS VOTRE ESPACE</span>
-        <h2>Heureux de vous retrouver.</h2><p class="muted">Connectez-vous pour retrouver votre équipe et vos congés.</p>
+        <h2>Connexion à votre espace</h2><p class="muted">Connectez-vous pour retrouver votre équipe et vos congés.</p>
         <Feedback Error="@Error" Success="@Success" Busy="@IsBusy" />
-        <EditForm Model="model" OnValidSubmit="SignIn" FormName="login">
+        <EditForm aria-busy="@IsBusy" Model="model" OnValidSubmit="SignIn" FormName="login">
             <DataAnnotationsValidator />
             <fieldset disabled="@IsBusy">
-                <div class="field"><label for="login-email">Adresse e-mail</label><InputText id="login-email" type="email" class="form-control" autocomplete="username" placeholder="vous@entreprise.com" @bind-Value="model.Email" /><ValidationMessage For="() => model.Email" /></div>
-                <div class="field"><label for="login-password">Mot de passe</label><div class="password-field"><InputText id="login-password" type="@(showPassword ? "text" : "password")" class="form-control" autocomplete="current-password" @bind-Value="model.Password" /><button type="button" class="password-toggle" aria-label="Afficher ou masquer le mot de passe" aria-pressed="@showPassword" @onclick="TogglePassword">@(showPassword ? "Masquer" : "Afficher")</button></div><ValidationMessage For="() => model.Password" /></div>
+                <div class="field"><label for="login-email">Adresse e-mail</label><InputText aria-required="true" id="login-email" type="email" class="form-control" autocomplete="username" placeholder="vous@entreprise.com" @bind-Value="model.Email" /><ValidationMessage For="() => model.Email" /></div>
+                <div class="field"><label for="login-password">Mot de passe</label><div class="password-field"><InputText aria-required="true" id="login-password" type="@(showPassword ? "text" : "password")" class="form-control" autocomplete="current-password" @bind-Value="model.Password" /><button type="button" class="password-toggle" aria-controls="login-password" aria-label="@(showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe")" aria-pressed="@showPassword" @onclick="TogglePassword">@(showPassword ? "Masquer" : "Afficher")</button></div><ValidationMessage For="() => model.Password" /></div>
                 <button class="button primary full-width login-submit" type="submit">@(IsBusy ? "Connexion en cours…" : "Se connecter")<AppIcon Name="arrow" /></button>
             </fieldset>
         </EditForm>
@@ -30,19 +28,3 @@
         <p class="auth-contact">Besoin d'un accès ? Contactez votre administrateur RH.</p>
     </div>
 </section>
-@code {
-    private LoginModel model = new();
-    private bool showPassword;
-    protected override Task OnInitializedAsync()
-    {
-        if (Api.IsSignedIn) Navigation.NavigateTo("/");
-        return Task.CompletedTask;
-    }
-    private void TogglePassword() => showPassword = !showPassword;
-    private Task SignIn() => RunAsync(async () =>
-    {
-        if (!Accept(await Api.LoginAsync(model))) return;
-        model.Password = "";
-        Navigation.NavigateTo("/");
-    });
-}

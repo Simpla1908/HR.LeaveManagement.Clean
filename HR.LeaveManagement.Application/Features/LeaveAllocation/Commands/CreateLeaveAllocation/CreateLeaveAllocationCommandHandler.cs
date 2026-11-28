@@ -24,6 +24,7 @@ public sealed class CreateLeaveAllocationCommandHandler(
         if (!user.IsAdministrator) return Result<Unit>.Forbidden();
         return await unitOfWork.ExecuteAsync(async () =>
         {
+
             var type = await types.GetByIdAsync(request.LeaveTypeId);
             if (type is null) return Result<Unit>.NotFound("LeaveType", request.LeaveTypeId);
             var employees = await user.GetEmployees();
@@ -40,6 +41,7 @@ public sealed class CreateLeaveAllocationCommandHandler(
             }
             if (pending.Count > 0) await allocations.AddAllocations(pending);
             return Result<Unit>.Success(Unit.Value);
+
         }, cancellationToken);
     }
 }

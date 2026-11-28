@@ -15,6 +15,8 @@ builder.Services.AddHttpClient("LeaveApi", client =>
     client.Timeout = TimeSpan.FromSeconds(20);
 });
 builder.Services.AddScoped<HR.LeaveManagement.BlazorUI.Services.LeaveApiClient>();
+builder.Services.AddScoped<HR.LeaveManagement.BlazorUI.Contracts.ILeaveApiClient>(
+    services => services.GetRequiredService<LeaveApiClient>());
 // Les accès HTTP directs aux pages [Authorize] doivent pouvoir rediriger vers la connexion.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options => options.LoginPath = "/connexion");

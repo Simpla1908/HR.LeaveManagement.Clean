@@ -1,0 +1,36 @@
+@page "/types-conge/nouveau"
+@page "/types-conge/{Id:int}/modifier"
+@attribute [Authorize(Roles = "Administrator")]
+@inherits ApiEditorBase
+<PageTitle>@Title · Congé</PageTitle>
+<PageHeader Eyebrow="CONGÉS / FORMULAIRE" Title="@Title" Description="Définissez le nom et le quota annuel par défaut.">
+    <a class="button secondary" href="/types-conge">Retour à la liste</a>
+</PageHeader>
+<Feedback Error="@Error" Success="@Success" Busy="@IsBusy" />
+@if (IsReady)
+{
+    <section class="panel form-page" aria-label="@Title" @key="form">
+        <EditForm Model="form" OnValidSubmit="Save" FormName="type-editor">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <fieldset disabled="@IsBusy">
+                <div class="field">
+                    <label for="type-name">Nom du type</label>
+                    <InputText id="type-name" class="form-control" placeholder="Ex. Congé annuel" @bind-Value="form.Name" />
+                    <ValidationMessage For="() => form.Name" />
+                </div>
+                <div class="field">
+                    <label for="type-days">Nombre de jours par défaut</label>
+                    <InputNumber id="type-days" class="form-control" min="1" max="99" @bind-Value="form.DefaultDays" />
+                    <ValidationMessage For="() => form.DefaultDays" />
+                    <small>De 1 à 99 jours. Le quota sera appliqué aux nouvelles allocations.</small>
+                </div>
+                <div class="form-actions">
+                    <button class="button primary" type="submit">
+                        <AppIcon Name="check" />Enregistrer</button>
+                    <button class="button secondary" type="button" @onclick="Cancel">Annuler</button>
+                </div>
+            </fieldset>
+        </EditForm>
+    </section>
+}

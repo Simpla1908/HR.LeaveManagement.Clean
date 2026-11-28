@@ -3,11 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HR.LeaveManagement.BlazorUI.Models;
+using HR.LeaveManagement.BlazorUI.Contracts;
 
 namespace HR.LeaveManagement.BlazorUI.Services;
 
 // Une instance par circuit Blazor : le jeton n'est jamais partagé entre utilisateurs.
-public sealed class LeaveApiClient(IHttpClientFactory factory)
+public sealed class LeaveApiClient(IHttpClientFactory factory) : ILeaveApiClient
 {
     private string? token;
     public CurrentUser? User { get; private set; }
@@ -55,6 +56,7 @@ public sealed class LeaveApiClient(IHttpClientFactory factory)
     }
     public Task<ApiResult<bool>> DeleteUserAsync(string id) => SendAsync(HttpMethod.Delete, $"api/users/{Uri.EscapeDataString(id)}");
     public Task<ApiResult<List<LeaveTypeModel>>> GetTypesAsync() => SendAsync<List<LeaveTypeModel>>(HttpMethod.Get, "api/LeaveTypes");
+    public Task<ApiResult<LeaveTypeModel>> GetTypeAsync(int id) => SendAsync<LeaveTypeModel>(HttpMethod.Get, $"api/LeaveTypes/{id}");
     public Task<ApiResult<bool>> CreateTypeAsync(LeaveTypeModel model) => SendAsync(HttpMethod.Post, "api/LeaveTypes", model);
     public Task<ApiResult<bool>> SaveTypeAsync(LeaveTypeModel model) => SendAsync(model.Id == 0 ? HttpMethod.Post : HttpMethod.Put,
         model.Id == 0 ? "api/LeaveTypes" : $"api/LeaveTypes/{model.Id}", model);
@@ -62,6 +64,7 @@ public sealed class LeaveApiClient(IHttpClientFactory factory)
     public Task<ApiResult<List<AllocationModel>>> GetAllocationsAsync() => SendAsync<List<AllocationModel>>(HttpMethod.Get,
         User?.IsAdministrator == true ? "api/LeaveAllocations" : "api/LeaveAllocations/mine");
     public Task<ApiResult<bool>> AllocateAsync(int typeId) => SendAsync(HttpMethod.Post, "api/LeaveAllocations", new { leaveTypeId = typeId });
+    public Task<ApiResult<AllocationModel>> GetAllocationAsync(int id) => SendAsync<AllocationModel>(HttpMethod.Get, $"api/LeaveAllocations/{id}");
     public Task<ApiResult<bool>> SaveAllocationAsync(AllocationFormModel model) => SendAsync(HttpMethod.Put, $"api/LeaveAllocations/{model.Id}", model);
     public Task<ApiResult<bool>> DeleteAllocationAsync(int id) => SendAsync(HttpMethod.Delete, $"api/LeaveAllocations/{id}");
     public Task<ApiResult<List<LeaveRequestModel>>> GetRequestsAsync() => SendAsync<List<LeaveRequestModel>>(HttpMethod.Get, "api/LeaveRequests");

@@ -1,24 +1,22 @@
 ﻿@page "/weather"
 
-<PageTitle>Weather</PageTitle>
+<PageTitle>Données de démonstration · Congé</PageTitle>
 
-<h1>Weather</h1>
-
-<p>This component demonstrates showing data.</p>
+<PageHeader Eyebrow="DÉMONSTRATION" Title="Exemple de tableau" Description="Données météorologiques fictives générées pour illustrer l’affichage d’une liste." />
 
 @if (forecasts == null)
 {
-    <p><em>Loading...</em></p>
+    <Feedback Busy="true" />
 }
 else
 {
-    <table class="table">
+    <section class="panel"><div class="table-wrap" role="region" aria-label="Données fictives — tableau défilable" tabindex="0"><table>
         <thead>
             <tr>
-                <th>Date</th>
-                <th aria-label="Temperature in Celsius">Temp. (C)</th>
-                <th aria-label="Temperature in Fahrenheit">Temp. (F)</th>
-                <th>Summary</th>
+                <th scope="col">Date</th>
+                <th scope="col" aria-label="Température en Celsius">Temp. (C)</th>
+                <th scope="col" aria-label="Température en Fahrenheit">Temp. (F)</th>
+                <th scope="col">Résumé</th>
             </tr>
         </thead>
         <tbody>
@@ -32,32 +30,5 @@ else
                 </tr>
             }
         </tbody>
-    </table>
-}
-
-@code {
-    private WeatherForecast[]? forecasts;
-
-    protected override async Task OnInitializedAsync()
-    {
-        // Simulate asynchronous loading to demonstrate a loading indicator
-        await Task.Delay(500);
-
-        var startDate = DateOnly.FromDateTime(DateTime.Now);
-        var summaries = new[] { "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching" };
-        forecasts = Enumerable.Range(1, 5).Select(index => new WeatherForecast
-        {
-            Date = startDate.AddDays(index),
-            TemperatureC = Random.Shared.Next(-20, 55),
-            Summary = summaries[Random.Shared.Next(summaries.Length)]
-        }).ToArray();
-    }
-
-    private class WeatherForecast
-    {
-        public DateOnly Date { get; set; }
-        public int TemperatureC { get; set; }
-        public string? Summary { get; set; }
-        public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-    }
+    </table></div></section>
 }

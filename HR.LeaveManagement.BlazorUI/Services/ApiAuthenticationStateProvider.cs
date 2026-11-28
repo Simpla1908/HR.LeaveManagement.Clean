@@ -1,12 +1,13 @@
 using System.Security.Claims;
+using HR.LeaveManagement.BlazorUI.Contracts;
 using Microsoft.AspNetCore.Components.Authorization;
 
 namespace HR.LeaveManagement.BlazorUI.Services;
 
 public sealed class ApiAuthenticationStateProvider : AuthenticationStateProvider, IDisposable
 {
-    private readonly LeaveApiClient api;
-    public ApiAuthenticationStateProvider(LeaveApiClient api)
+    private readonly ILeaveApiClient api;
+    public ApiAuthenticationStateProvider(ILeaveApiClient api)
     {
         this.api = api;
         api.SessionChanged += OnSessionChanged;

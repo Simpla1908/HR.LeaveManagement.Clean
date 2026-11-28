@@ -1,4 +1,4 @@
-using HR.LeaveManagement.BlazorUI.Services;
+using HR.LeaveManagement.BlazorUI.Contracts;
 using HR.LeaveManagement.BlazorUI.Models;
 using Microsoft.AspNetCore.Components;
 
@@ -7,7 +7,7 @@ namespace HR.LeaveManagement.BlazorUI.Components.Shared;
 // État local d'une page : chargement, succès et erreurs. L'API reste l'autorité sur les droits.
 public abstract class ApiPageBase : ComponentBase
 {
-    [Inject] protected LeaveApiClient Api { get; set; } = default!;
+    [Inject] protected ILeaveApiClient Api { get; set; } = default!;
     protected bool IsBusy { get; private set; }
     protected string? Error { get; private set; }
     protected string? Success { get; private set; }
@@ -21,7 +21,9 @@ public abstract class ApiPageBase : ComponentBase
         if (IsBusy) return;
         IsBusy = true;
         Error = Success = null;
-        try { await action(); if (Error is null) Success = success; }
+        try { await action();
+            if (Error is null) Success = success;
+        }
         catch (HttpRequestException) { Error = "Le serveur est inaccessible. Vérifiez que l'API est démarrée, puis réessayez."; }
         catch (TaskCanceledException) { Error = "Le serveur met trop de temps à répondre. Réessayez."; }
         catch (InvalidOperationException exception) { Error = exception.Message; }

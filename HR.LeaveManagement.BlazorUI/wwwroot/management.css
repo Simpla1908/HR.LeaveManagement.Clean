@@ -1,0 +1,114 @@
+/* Pages de listes et formulaires dédiés de gestion des congés. */
+.management-page,
+.list-panel,
+.form-page {
+    min-width: 0;
+    width: 100%;
+}
+
+.list-panel .panel-heading {
+    align-items: flex-start;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.list-panel .panel-heading > div {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.list-panel .panel-heading > button {
+    flex-shrink: 0;
+}
+
+.list-panel .table-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+
+.list-panel .search-field {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    min-height: 46px;
+}
+
+.list-panel .filter-select {
+    width: 185px;
+    max-width: 100%;
+    min-height: 46px;
+}
+
+.list-panel td:last-child,
+.list-panel th:last-child {
+    text-align: right;
+}
+
+.list-panel .person strong {
+    overflow-wrap: anywhere;
+}
+
+.list-panel .category-symbol {
+    flex-shrink: 0;
+}
+
+.list-panel .row-actions {
+    min-width: max-content;
+}
+
+.list-panel .row-actions.wrap {
+    min-width: 180px;
+}
+
+.form-page {
+    max-width: 960px;
+    padding: 28px;
+}
+
+.form-page .field {
+    margin: 0 0 22px;
+}
+
+.form-page .form-grid {
+    align-items: start;
+    column-gap: 24px;
+}
+
+.form-page .form-actions {
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+    margin-top: 26px;
+}
+
+.form-page .tip {
+    margin-bottom: 22px;
+}
+
+.form-page .form-hint {
+    flex: 1 1 100%;
+    margin-left: 0;
+}
+
+@media (max-width: 760px) {
+    .list-panel .table-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .list-panel .filter-select {
+        width: 100%;
+    }
+
+    .form-page {
+        padding: 22px 18px;
+    }
+
+    .form-page .form-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .form-page .form-actions .button {
+        flex: 1 1 180px;
+        justify-content: center;
+    }
+}
